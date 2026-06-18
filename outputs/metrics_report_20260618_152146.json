@@ -1,0 +1,211 @@
+{
+  "timestamp": "2026-06-18T15:21:46.127161",
+  "overall_quality_score": 26.42898883832361,
+  "summary": {
+    "total_metrics": 21,
+    "passed": 6,
+    "warning": 11,
+    "failed": 4,
+    "by_category": {
+      "Requirements Metrics": {
+        "total": 4,
+        "passed": 0,
+        "avg_value": 61.5
+      },
+      "Design Metrics": {
+        "total": 3,
+        "passed": 0,
+        "avg_value": 64.33333333333333
+      },
+      "Test Metrics": {
+        "total": 5,
+        "passed": 2,
+        "avg_value": 56.37341220122717
+      },
+      "Defect Metrics": {
+        "total": 6,
+        "passed": 2,
+        "avg_value": 32.12594528639437
+      },
+      "Process Metrics": {
+        "total": 3,
+        "passed": 2,
+        "avg_value": 81.1111111111111
+      }
+    }
+  },
+  "metrics": [
+    {
+      "name": "Requirements Anomaly Density",
+      "category": "Requirements Metrics",
+      "value": 60.0,
+      "unit": "anomalies per 1000 requirements",
+      "target": 50,
+      "status": "WARNING"
+    },
+    {
+      "name": "Requirements Volatility",
+      "category": "Requirements Metrics",
+      "value": 60.0,
+      "unit": "%",
+      "target": 15,
+      "status": "FAIL"
+    },
+    {
+      "name": "Requirements Traceability",
+      "category": "Requirements Metrics",
+      "value": 86.0,
+      "unit": "%",
+      "target": 95,
+      "status": "WARNING"
+    },
+    {
+      "name": "Requirements Stability Index",
+      "category": "Requirements Metrics",
+      "value": 40.0,
+      "unit": "%",
+      "target": 85,
+      "status": "WARNING"
+    },
+    {
+      "name": "Design Anomaly Density",
+      "category": "Design Metrics",
+      "value": 30.0,
+      "unit": "anomalies per 100 pages",
+      "target": 30,
+      "status": "WARNING"
+    },
+    {
+      "name": "Design Complexity",
+      "category": "Design Metrics",
+      "value": 100,
+      "unit": "%",
+      "target": 50,
+      "status": "FAIL"
+    },
+    {
+      "name": "Design Stability",
+      "category": "Design Metrics",
+      "value": 63.0,
+      "unit": "%",
+      "target": 80,
+      "status": "WARNING"
+    },
+    {
+      "name": "Test Coverage",
+      "category": "Test Metrics",
+      "value": 93.0,
+      "unit": "%",
+      "target": 85,
+      "status": "PASS"
+    },
+    {
+      "name": "Test Adequacy",
+      "category": "Test Metrics",
+      "value": 86.0,
+      "unit": "%",
+      "target": 90,
+      "status": "WARNING"
+    },
+    {
+      "name": "Test Effectiveness",
+      "category": "Test Metrics",
+      "value": 20.0,
+      "unit": "%",
+      "target": 15,
+      "status": "PASS"
+    },
+    {
+      "name": "Test Efficiency",
+      "category": "Test Metrics",
+      "value": 10.867061006135836,
+      "unit": "tests per minute",
+      "target": 20,
+      "status": "WARNING"
+    },
+    {
+      "name": "Test Pass Rate",
+      "category": "Test Metrics",
+      "value": 72.0,
+      "unit": "%",
+      "target": 85,
+      "status": "WARNING"
+    },
+    {
+      "name": "Defect Severity Index",
+      "category": "Defect Metrics",
+      "value": 57.99999999999999,
+      "unit": "%",
+      "target": 40,
+      "status": "WARNING"
+    },
+    {
+      "name": "Defect Density",
+      "category": "Defect Metrics",
+      "value": 1.7867778439547348,
+      "unit": "defects per 1000 LOC",
+      "target": 2,
+      "status": "PASS"
+    },
+    {
+      "name": "Defect Removal Efficiency",
+      "category": "Defect Metrics",
+      "value": 76.66666666666667,
+      "unit": "%",
+      "target": 95,
+      "status": "FAIL"
+    },
+    {
+      "name": "Mean Time to Detect",
+      "category": "Defect Metrics",
+      "value": 24.333333333333332,
+      "unit": "days",
+      "target": 20,
+      "status": "WARNING"
+    },
+    {
+      "name": "Mean Time to Repair",
+      "category": "Defect Metrics",
+      "value": 3.8177802705390715,
+      "unit": "days",
+      "target": 5,
+      "status": "PASS"
+    },
+    {
+      "name": "Defect Age",
+      "category": "Defect Metrics",
+      "value": 28.151113603872403,
+      "unit": "days",
+      "target": 25,
+      "status": "WARNING"
+    },
+    {
+      "name": "V&V Progress",
+      "category": "Process Metrics",
+      "value": 90.0,
+      "unit": "%",
+      "target": 95,
+      "status": "PASS"
+    },
+    {
+      "name": "Rework Effort",
+      "category": "Process Metrics",
+      "value": 73.33333333333333,
+      "unit": "%",
+      "target": 30,
+      "status": "FAIL"
+    },
+    {
+      "name": "First Pass Yield",
+      "category": "Process Metrics",
+      "value": 80.0,
+      "unit": "%",
+      "target": 80,
+      "status": "PASS"
+    }
+  ],
+  "recommendations": [
+    "\ud83d\udd34 IMPROVE Requirements Volatility: Current 60.0% vs target 15%",
+    "\ud83d\udd34 REDUCE Defect Removal Efficiency: Currently 76.7%"
+  ]
+}

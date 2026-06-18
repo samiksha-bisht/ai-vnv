@@ -1,0 +1,226 @@
+:root {
+  --bg-color: #0A0F1C;
+  --panel-bg: rgba(16, 24, 43, 0.7);
+  --panel-border: rgba(0, 240, 255, 0.15);
+  --text-main: #FFFFFF;
+  --text-muted: #8A9BB3;
+  --accent-cyan: #00F0FF;
+  --status-pass: #00FF9D;
+  --status-fail: #FF3366;
+  --status-warn: #FFB000;
+  --font-main: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--bg-color);
+  background-image: 
+    radial-gradient(circle at 15% 50%, rgba(0, 240, 255, 0.05), transparent 25%),
+    radial-gradient(circle at 85% 30%, rgba(255, 51, 102, 0.03), transparent 25%);
+  color: var(--text-main);
+  font-family: var(--font-main);
+  min-height: 100vh;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Glassmorphism Panels */
+.glass-panel {
+  background: var(--panel-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--panel-border);
+  border-radius: 16px;
+  padding: 24px;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.glass-panel:hover {
+  transform: translateY(-2px);
+  border-color: rgba(0, 240, 255, 0.3);
+  box-shadow: 0 8px 32px rgba(0, 240, 255, 0.05);
+}
+
+/* Typography */
+h1, h2, h3 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.title {
+  font-size: 2.5rem;
+  background: linear-gradient(90deg, #FFFFFF, var(--accent-cyan));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 8px;
+}
+
+.subtitle {
+  color: var(--text-muted);
+  font-size: 1.1rem;
+  margin-bottom: 32px;
+}
+
+/* Layout */
+.dashboard-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 48px 24px;
+}
+
+.grid-hero {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+  margin-bottom: 32px;
+}
+
+.grid-modules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+  gap: 20px;
+}
+
+/* Specific Components */
+.score-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.score-value {
+  font-size: 4rem;
+  font-weight: 700;
+  line-height: 1;
+  margin: 16px 0;
+}
+
+.score-value.needs_improvement {
+  color: var(--status-warn);
+  text-shadow: 0 0 20px rgba(255, 176, 0, 0.3);
+}
+
+.score-value.ready {
+  color: var(--status-pass);
+  text-shadow: 0 0 20px rgba(0, 255, 157, 0.3);
+}
+
+.module-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.module-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.module-name {
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.module-score {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.badge.pass {
+  background: rgba(0, 255, 157, 0.1);
+  color: var(--status-pass);
+  border: 1px solid rgba(0, 255, 157, 0.2);
+}
+
+.badge.fail, .badge.error {
+  background: rgba(255, 51, 102, 0.1);
+  color: var(--status-fail);
+  border: 1px solid rgba(255, 51, 102, 0.2);
+}
+
+.badge.warn {
+  background: rgba(255, 176, 0, 0.1);
+  color: var(--status-warn);
+  border: 1px solid rgba(255, 176, 0, 0.2);
+}
+
+/* Anomalies List */
+.anomaly-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.anomaly-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  background: rgba(255, 51, 102, 0.05);
+  border-left: 4px solid var(--status-fail);
+  border-radius: 0 8px 8px 0;
+}
+
+.anomaly-icon {
+  color: var(--status-fail);
+  flex-shrink: 0;
+}
+
+/* Progress Bar */
+.progress-bg {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.progress-fill.pass { background: var(--status-pass); }
+.progress-fill.warn { background: var(--status-warn); }
+.progress-fill.fail, .progress-fill.error { background: var(--status-fail); }
+
+/* Loaders & Animations */
+@keyframes pulse {
+  0% { opacity: 0.6; }
+  50% { opacity: 1; }
+  100% { opacity: 0.6; }
+}
+
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 50vh;
+  gap: 16px;
+  color: var(--accent-cyan);
+  animation: pulse 2s infinite ease-in-out;
+}

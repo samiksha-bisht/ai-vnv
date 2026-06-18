@@ -1,0 +1,19 @@
+======================================================================
+AI SAFETY ASSESSMENT REPORT
+Generated: 2026-06-18 15:21:11
+Application Domain: general
+======================================================================
+
+EXECUTIVE SUMMARY:
+  Overall Safety Score: 69.0/100
+  Safety Level: LOW
+  Deployment Readiness: Safety improvements required before deployment
+
+STANDARDS COMPLIANCE:
+  EU_AI_ACT: 77.2%
+  IEEE_7000: 82.5%
+
+FAILURE MODE ANALYSIS:
+  Total Failure Modes: 20
+  High Risk Modes (RPN>=100): 14
+  Average RPN: 147.0

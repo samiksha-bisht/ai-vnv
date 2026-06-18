@@ -1,0 +1,41 @@
+======================================================================
+HUMAN INTERVENTION ASSESSMENT REPORT
+Generated: 2026-06-18 15:21:02
+System: Demo AI System
+Domain: GENERAL
+======================================================================
+
+OVERSIGHT DETERMINATION:
+  Level: High Automation
+  Priority: Level 2 - Critical approval
+  Response Time: < 1 minute
+
+REQUIRED ACTIONS:
+  • Approve all high-risk decisions
+  • Review random sample of decisions (10%)
+  • Override capability for all outputs
+
+HUMAN ROLES:
+  • System Administrator
+  • Quality Assurance
+  • Decision Approver
+  • Risk Manager
+
+TRAINING REQUIREMENTS:
+  • System functionality and limitations
+  • Oversight procedures and responsibilities
+  • Emergency response protocols
+
+INTERVENTION POINTS:
+
+  [INT-002] Low confidence predictions (<85%)
+    Trigger: Model confidence below 85%
+    Action: Human reviews and overrides if needed
+
+  [INT-003] Edge case detection
+    Trigger: Input matches edge case pattern
+    Action: Human review and decision
+
+  [INT-005] System degradation
+    Trigger: Performance metric below threshold
+    Action: Human investigates and intervenes

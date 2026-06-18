@@ -1,0 +1,56 @@
+======================================================================
+AI V&V EXECUTIVE SUMMARY REPORT
+Generated: 2026-06-18 15:21:46
+System: Demo AI System
+Domain: GENERAL
+======================================================================
+
+OVERALL ASSESSMENT:
+  Score: 69.8/100
+  Readiness: NEEDS_IMPROVEMENT
+  Passed: 15 | Failed: 1 | Errors: 1
+  Total Time: 51.1s
+
+MODULE RESULTS:
+  [PASS] Criticality Level Assessment (CL1-CL5): 70.0%
+         Criticality assessment completed
+  [PASS] AI Module Criticality Classification: 75.0%
+         AI Module Criticality Classification completed
+  [PASS] Risk Assessment Matrix: 61.7%
+         Risk posture: HIGH (score: 9.6/25)
+  [PASS] V&V Rigor Level Determination (R1-R5): 80.0%
+         Rigor level: R1 - Minimal Rigor
+  [PASS] Human Intervention & Oversight Levels: 75.0%
+         Human Intervention & Oversight Levels completed
+  [FAIL] Requirements Verification (RTM): 28.6%
+         Requirements Verification (RTM) completed
+  [PASS] Requirements Validation (Scenario Testing): 72.7%
+         Requirements Validation (Scenario Testing) completed
+  [PASS] V&V Rigor Checklist Generation: 75.0%
+         V&V Rigor Checklist Generation completed
+  [PASS] Data Quality & Bias Validation: 75.0%
+         Data Quality & Bias Validation completed
+  [PASS] Model Architecture & Generalization Validation: 75.0%
+         Model Architecture & Generalization Validation completed
+  [PASS] Training Process Validation: 69.5%
+         Training verdict: DO NOT DEPLOY
+  [PASS] Safety Standards Compliance & FMEA: 69.0%
+         Safety level: LOW (69.0/100)
+  [PASS] Security Assessment (STRIDE/DREAD): 55.2%
+         Security posture: VULNERABLE (55.2/100)
+  [PASS] Privacy & Data Protection Compliance: 59.3%
+         Privacy & Data Protection Compliance completed
+  [ERROR] Robustness & Adversarial Resilience: 0.0%
+         Module failed: KeyError: np.int32(378)
+  [PASS] Deployment Readiness Validation: 100.0%
+         Deployment Readiness Validation completed
+  [PASS] V&V Metrics Generation: 75.0%
+         V&V metrics generated
+
+CRITICAL ANOMALIES (3):
+  [HIGH] Minority class "1" has poor recall (0.57)
+     Fix: Apply SMOTE, use class weights, or collect more samples
+  [HIGH] Model overfits (gap=30.5%)
+     Fix: Reduce model complexity, add regularization, or increase data
+  [HIGH] Poor cross-validation performance (66.2%)
+     Fix: Feature engineering or different model needed

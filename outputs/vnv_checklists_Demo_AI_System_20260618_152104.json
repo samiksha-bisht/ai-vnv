@@ -1,0 +1,390 @@
+{
+  "system_name": "Demo AI System",
+  "rigor_level": "R3 - Standard Rigor",
+  "domain": "general",
+  "generated_date": "2026-06-18T15:21:04.948341",
+  "checklists": {
+    "test_data": {
+      "name": "Test Data",
+      "total_items": 5,
+      "estimated_hours": 10.0,
+      "items": [
+        {
+          "id": "TD-001",
+          "description": "Data completeness check - all required features present",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "2-4",
+          "status": "Pending"
+        },
+        {
+          "id": "TD-002",
+          "description": "Data quality validation - no missing values",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "2-4",
+          "status": "Pending"
+        },
+        {
+          "id": "TD-003",
+          "description": "Data balance check - class distribution analysis",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "1-3",
+          "status": "Pending"
+        },
+        {
+          "id": "TD-005",
+          "description": "Cross-validation split validation (k-fold)",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "2-4",
+          "status": "Pending"
+        },
+        {
+          "id": "TD-007",
+          "description": "Edge case coverage analysis",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "3-6",
+          "status": "Pending"
+        }
+      ]
+    },
+    "requirements": {
+      "name": "Requirements",
+      "total_items": 6,
+      "estimated_hours": 26.0,
+      "items": [
+        {
+          "id": "REQ-001",
+          "description": "Requirements completeness review",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "4-8",
+          "status": "Pending"
+        },
+        {
+          "id": "REQ-002",
+          "description": "Requirements traceability matrix",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "8-16",
+          "status": "Pending"
+        },
+        {
+          "id": "REQ-003",
+          "description": "Requirements testability assessment",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "4-8",
+          "status": "Pending"
+        },
+        {
+          "id": "REQ-005",
+          "description": "Safety requirements identification",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "4-8",
+          "status": "Pending"
+        },
+        {
+          "id": "REQ-006",
+          "description": "Requirements version control check",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "2-4",
+          "status": "Pending"
+        },
+        {
+          "id": "REQ-008",
+          "description": "Requirements change management process",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "4-8",
+          "status": "Pending"
+        }
+      ]
+    },
+    "validation": {
+      "name": "Validation",
+      "total_items": 4,
+      "estimated_hours": 28.0,
+      "items": [
+        {
+          "id": "VAL-001",
+          "description": "Functional validation test suite",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "8-16",
+          "status": "Pending"
+        },
+        {
+          "id": "VAL-002",
+          "description": "End-to-end scenario testing",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "8-16",
+          "status": "Pending"
+        },
+        {
+          "id": "VAL-003",
+          "description": "User acceptance testing (UAT)",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "8-16",
+          "status": "Pending"
+        },
+        {
+          "id": "VAL-005",
+          "description": "Regression validation suite",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "4-8",
+          "status": "Pending"
+        }
+      ]
+    },
+    "data_validation": {
+      "name": "Data Validation",
+      "total_items": 5,
+      "estimated_hours": 18.0,
+      "items": [
+        {
+          "id": "DV-001",
+          "description": "Data source reliability assessment",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "4-8",
+          "status": "Pending"
+        },
+        {
+          "id": "DV-003",
+          "description": "Data preprocessing validation",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "4-8",
+          "status": "Pending"
+        },
+        {
+          "id": "DV-004",
+          "description": "Data bias detection",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "6-12",
+          "status": "Pending"
+        },
+        {
+          "id": "DV-005",
+          "description": "Data completeness verification",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "2-4",
+          "status": "Pending"
+        },
+        {
+          "id": "DV-007",
+          "description": "Data version control check",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "2-4",
+          "status": "Pending"
+        }
+      ]
+    },
+    "model_verification": {
+      "name": "Model Verification",
+      "total_items": 4,
+      "estimated_hours": 16.0,
+      "items": [
+        {
+          "id": "MV-001",
+          "description": "Model architecture review",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "4-8",
+          "status": "Pending"
+        },
+        {
+          "id": "MV-002",
+          "description": "Hyperparameter validation",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "4-8",
+          "status": "Pending"
+        },
+        {
+          "id": "MV-004",
+          "description": "Model interpretability assessment",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "6-12",
+          "status": "Pending"
+        },
+        {
+          "id": "MV-005",
+          "description": "Model documentation completeness",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "2-4",
+          "status": "Pending"
+        }
+      ]
+    },
+    "training_validation": {
+      "name": "Training Validation",
+      "total_items": 3,
+      "estimated_hours": 10.0,
+      "items": [
+        {
+          "id": "TV-001",
+          "description": "Training convergence analysis",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "4-8",
+          "status": "Pending"
+        },
+        {
+          "id": "TV-002",
+          "description": "Overfitting detection",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "2-4",
+          "status": "Pending"
+        },
+        {
+          "id": "TV-003",
+          "description": "Cross-validation results",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "4-8",
+          "status": "Pending"
+        }
+      ]
+    },
+    "model_validation": {
+      "name": "Model Validation",
+      "total_items": 4,
+      "estimated_hours": 9.0,
+      "items": [
+        {
+          "id": "MDV-001",
+          "description": "Accuracy/Precision/Recall validation",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "2-4",
+          "status": "Pending"
+        },
+        {
+          "id": "MDV-002",
+          "description": "Confusion matrix analysis",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "2-4",
+          "status": "Pending"
+        },
+        {
+          "id": "MDV-003",
+          "description": "ROC/AUC analysis",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "2-4",
+          "status": "Pending"
+        },
+        {
+          "id": "MDV-005",
+          "description": "Model calibration check",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "3-6",
+          "status": "Pending"
+        }
+      ]
+    },
+    "performance": {
+      "name": "Performance",
+      "total_items": 3,
+      "estimated_hours": 8.0,
+      "items": [
+        {
+          "id": "PERF-001",
+          "description": "Inference latency validation",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "2-4",
+          "status": "Pending"
+        },
+        {
+          "id": "PERF-002",
+          "description": "Throughput testing",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "4-8",
+          "status": "Pending"
+        },
+        {
+          "id": "PERF-003",
+          "description": "Resource usage monitoring (CPU/Memory)",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "2-4",
+          "status": "Pending"
+        }
+      ]
+    },
+    "safety": {
+      "name": "Safety",
+      "total_items": 2,
+      "estimated_hours": 12.0,
+      "items": [
+        {
+          "id": "SAF-001",
+          "description": "Hazard analysis (FMEA/FTA)",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "8-16",
+          "status": "Pending"
+        },
+        {
+          "id": "SAF-002",
+          "description": "Safety requirements verification",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "4-8",
+          "status": "Pending"
+        }
+      ]
+    },
+    "reliability": {
+      "name": "Reliability",
+      "total_items": 3,
+      "estimated_hours": 12.0,
+      "items": [
+        {
+          "id": "REL-001",
+          "description": "System uptime validation",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "2-4",
+          "status": "Pending"
+        },
+        {
+          "id": "REL-003",
+          "description": "Disaster recovery testing",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "6-12",
+          "status": "Pending"
+        },
+        {
+          "id": "REL-004",
+          "description": "Backup and restore validation",
+          "required": true,
+          "evidence_required": true,
+          "estimated_effort": "4-8",
+          "status": "Pending"
+        }
+      ]
+    }
+  }
+}
