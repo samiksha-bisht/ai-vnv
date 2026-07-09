@@ -1,156 +1,652 @@
-import React, { useState, useEffect } from 'react';
-import { Activity, AlertTriangle, CheckCircle, ShieldAlert, Cpu, Database, ActivitySquare, Server, LayoutDashboard } from 'lucide-react';
-import './index.css';
+import { useState, useEffect, useRef, useCallback } from "react";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { MODULES, getModuleStatus } from './data/moduleConfig';
+import Sidebar from './components/Sidebar';
+import PipelineStatus from './components/PipelineStatus';
+import SummaryTiles from './components/SummaryTiles';
+import ModuleCard from './components/ModuleCard';
+import ModuleDetail from './components/ModuleDetail';
+import UploadView from './components/UploadView';
+import AiSummary from './components/AiSummary';
+import ReportDownload from './components/ReportDownload';
+import ChartTooltip from './components/ChartTooltip';
+import { Toaster, toast } from 'sonner';
+import { getUpload, deleteUpload as deleteUploadFromDB } from './utils/clientStorage';
 
-function App() {
+const API_BASE = '';
+
+export default function App() {
   const [data, setData] = useState(null);
+  const [metricsData, setMetricsData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [theme, setTheme] = useState('dark');
+  
+  // Sidebar is now permanently open
+  const [activeModuleId, setActiveModuleId] = useState(null);
 
-  useEffect(() => {
-    // Fetch the executive summary JSON
-    fetch('/data.json')
-      .then((res) => res.json())
-      .then((json) => {
-        setData(json);
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error("Failed to load data:", err);
-        setLoading(false);
-      });
+  // Pipeline run state
+  const [pipelineStatus, setPipelineStatus] = useState('idle'); // idle | running | completed | error
+  const [runningModuleId, setRunningModuleId] = useState(null);
+  const [progress, setProgress] = useState({ current: 0, total: 0, moduleName: '' });
+  
+  // Upload state
+  const [showUpload, setShowUpload] = useState(true);
+  const [isUploading, setIsUploading] = useState(false);
+
+  // Per-run AI summary cache — so switching history items shows the right summary
+  const [cachedSummary, setCachedSummary] = useState(null);
+
+  const eventSourceRef = useRef(null);
+  const toastIdRef = useRef(null);
+  const toastTimeoutRef = useRef(null);
+  const lastToastTextRef = useRef('');
+
+  // Time with no progress before a loading toast is considered "stuck" and gains
+  // a manual Dismiss button so it can never be trapped on screen forever.
+  const STUCK_THRESHOLD_MS = 60000;
+
+  const clearToastDismissTimer = useCallback(() => {
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+      toastTimeoutRef.current = null;
+    }
   }, []);
 
+  // (Re)arm the stuck-timer. Called on every progress event so the Dismiss
+  // button only appears if progress genuinely stalls at one place.
+  const armToastDismissTimer = useCallback(() => {
+    clearToastDismissTimer();
+    toastTimeoutRef.current = setTimeout(() => {
+      if (toastIdRef.current) {
+        const base = lastToastTextRef.current || 'Still working…';
+        toast.loading(`${base} — taking longer than expected`, {
+          id: toastIdRef.current,
+          duration: Infinity,
+          action: {
+            label: 'Dismiss',
+            onClick: () => {
+              toast.dismiss(toastIdRef.current);
+              toastIdRef.current = null;
+              clearToastDismissTimer();
+            },
+          },
+        });
+      }
+    }, STUCK_THRESHOLD_MS);
+  }, [clearToastDismissTimer]);
+
+  // Show or update the active loading toast and re-arm the stuck-timer.
+  const showLoadingToast = useCallback((text) => {
+    lastToastTextRef.current = text;
+    if (toastIdRef.current) {
+      toast.loading(text, { id: toastIdRef.current });
+    } else {
+      toastIdRef.current = toast.loading(text);
+    }
+    armToastDismissTimer();
+  }, [armToastDismissTimer]);
+
+  // History & current system tracking
+  const [currentSystemName, setCurrentSystemName] = useState('AI System');
+  const [uploadHistory, setUploadHistory] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('vnv_history')) || [];
+    } catch { return []; }
+  });
+
+  const addHistory = useCallback((name) => {
+    setUploadHistory(prev => {
+      const updated = [{ name, date: new Date().toLocaleDateString() }, ...prev.filter(h => h.name !== name)].slice(0, 10);
+      localStorage.setItem('vnv_history', JSON.stringify(updated));
+      return updated;
+    });
+  }, []);
+
+  // ─── Load data ──────────────────────────────────────────────────────
+  const loadData = useCallback(() => {
+    // Try API first, fall back to static files
+    Promise.all([
+      fetch(`${API_BASE}/api/data`).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(`${API_BASE}/api/metrics`).then(r => r.ok ? r.json() : null).catch(() => null),
+    ]).then(([apiData, apiMetrics]) => {
+      if (apiData) {
+        setData(apiData);
+        setMetricsData(apiMetrics);
+        setLoading(false);
+      } else {
+        // Fallback to static files if API is not running
+        Promise.all([
+          fetch('/data.json').then(r => r.json()).catch(() => null),
+          fetch('/metrics.json').then(r => r.json()).catch(() => null),
+        ]).then(() => {
+          // Always start on upload view for new assessments
+          setShowUpload(true);
+          setLoading(false);
+        });
+      }
+    });
+  }, []);
+
+  useEffect(() => { loadData(); }, [loadData]);
+
+  // ─── Attach data + summary to history ───────────────────────────────
+  useEffect(() => {
+    // If we have fully loaded data and it's not currently running
+    if (data && metricsData && pipelineStatus !== 'running') {
+      const sysName = data.system_name || currentSystemName;
+      setUploadHistory(prev => {
+        const existingIdx = prev.findIndex(h => h.name === sysName);
+        if (existingIdx !== -1 && !prev[existingIdx].data) {
+          const updated = [...prev];
+          updated[existingIdx] = {
+            ...updated[existingIdx],
+            data,
+            metricsData,
+            aiSummary: cachedSummary || updated[existingIdx].aiSummary || null,
+          };
+          localStorage.setItem('vnv_history', JSON.stringify(updated));
+          return updated;
+        }
+        return prev;
+      });
+    }
+  }, [data, metricsData, pipelineStatus, currentSystemName, cachedSummary]);
+
+  // When a fresh AI summary is generated, cache it and attach to the history entry
+  const handleSummaryLoaded = useCallback((summaryData) => {
+    setCachedSummary(summaryData);
+    const sysName = currentSystemName;
+    setUploadHistory(prev => {
+      const idx = prev.findIndex(h => h.name === sysName);
+      if (idx !== -1) {
+        const updated = [...prev];
+        updated[idx] = { ...updated[idx], aiSummary: summaryData };
+        localStorage.setItem('vnv_history', JSON.stringify(updated));
+        return updated;
+      }
+      return prev;
+    });
+  }, [currentSystemName]);
+
+  const handleLoadHistoryItem = useCallback((historyItem) => {
+    if (historyItem.data && historyItem.metricsData) {
+      setData(historyItem.data);
+      setMetricsData(historyItem.metricsData);
+      setCurrentSystemName(historyItem.name);
+      setCachedSummary(historyItem.aiSummary || null);
+      setShowUpload(false);
+      setPipelineStatus('idle');
+    } else {
+      toast.error('Results for this system are still processing or unavailable.');
+    }
+  }, []);
+
+  const handleDeleteHistoryItem = useCallback((name) => {
+    setUploadHistory(prev => {
+      const updated = prev.filter(h => h.name !== name);
+      localStorage.setItem('vnv_history', JSON.stringify(updated));
+      return updated;
+    });
+    // Also remove cached files from IndexedDB
+    deleteUploadFromDB(name).catch(() => {});
+  }, []);
+
+  // ─── SSE connection for live progress ───────────────────────────────
+  const connectSSE = useCallback(() => {
+    if (eventSourceRef.current) {
+      eventSourceRef.current.close();
+    }
+
+    try {
+      const es = new EventSource(`${API_BASE}/api/events`);
+      eventSourceRef.current = es;
+
+      es.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+
+          switch (msg.type) {
+            case 'connected':
+              if (msg.status === 'running') {
+                setPipelineStatus('running');
+              }
+              break;
+
+            case 'module_start': {
+              const modName = msg.module_name || msg.module_id;
+              setRunningModuleId(msg.module_id);
+              setProgress({ current: msg.index, total: msg.total, moduleName: modName });
+              showLoadingToast(`Running ${modName} (${msg.index}/${msg.total})...`);
+              break;
+            }
+
+            case 'module_complete':
+              // Live-update the data with this module's result
+              setData(prev => {
+                return {
+                  ...(prev || {}),
+                  module_results: {
+                    ...(prev?.module_results || {}),
+                    [msg.module_id]: msg.result,
+                  },
+                };
+              });
+              break;
+
+            case 'pipeline_complete':
+              setPipelineStatus('completed');
+              setRunningModuleId(null);
+              setProgress({ current: 0, total: 0, moduleName: '' });
+              clearToastDismissTimer();
+              if (toastIdRef.current) {
+                toast.success('Pipeline completed successfully', { id: toastIdRef.current });
+                toastIdRef.current = null;
+              }
+              // Reload full data
+              setTimeout(() => loadData(), 500);
+              break;
+
+            case 'pipeline_error':
+              setPipelineStatus('error');
+              clearToastDismissTimer();
+              if (toastIdRef.current) {
+                toast.error(msg.error, { id: toastIdRef.current });
+                toastIdRef.current = null;
+              } else {
+                toast.error(msg.error);
+              }
+              setRunningModuleId(null);
+              break;
+
+            default:
+              break;
+          }
+        } catch {
+          // Ignore parse errors from keepalive comments
+        }
+      };
+
+      es.onerror = () => {
+        // Transient disconnects auto-reconnect; only surface if the pipeline
+        // isn't actively running so a live progress toast isn't killed early.
+        // The stuck-timer remains the safety net for a genuinely trapped toast.
+      };
+    } catch {
+      // SSE not available (API server not running) — that's fine
+    }
+  }, [loadData, showLoadingToast, clearToastDismissTimer]);
+
+  useEffect(() => {
+    connectSSE();
+    return () => {
+      if (eventSourceRef.current) eventSourceRef.current.close();
+    };
+  }, [connectSSE]);
+
+  // ─── Run pipeline ───────────────────────────────────────────────────
+  const runPipeline = useCallback(async (moduleId = null) => {
+    setPipelineStatus('running');
+    setRunningModuleId(moduleId);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ module_id: moduleId }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        setPipelineStatus('error');
+        if (toastIdRef.current) {
+          toast.error(err.error || 'Failed to start pipeline', { id: toastIdRef.current });
+          toastIdRef.current = null;
+        } else {
+          toast.error(err.error || 'Failed to start pipeline');
+        }
+        setRunningModuleId(null);
+      } else {
+        showLoadingToast(moduleId ? 'Starting module run...' : 'Pipeline starting...');
+      }
+      // Progress will come via SSE
+    } catch {
+      setPipelineStatus('error');
+      toast.error('Cannot connect to API server. Make sure api_server.py is running on port 5000.');
+      setRunningModuleId(null);
+    }
+  }, [showLoadingToast]);
+
+  // ─── Handle Upload ──────────────────────────────────────────────────
+  const handleUpload = async (formData) => {
+    setIsUploading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/upload`, {
+        method: 'POST',
+        body: formData,
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        toast.error(err.error || 'Upload failed');
+      } else {
+        // Upload successful, pipeline started
+        const sysName = formData.get('system_name') || 'AI System';
+        setCurrentSystemName(sysName);
+        addHistory(sysName);
+
+        setData(null);
+        setMetricsData(null);
+        setCachedSummary(null);
+        setProgress({ current: 0, total: 0, moduleName: '' });
+        setShowUpload(false);
+        setPipelineStatus('running');
+        showLoadingToast('Upload successful, pipeline starting...');
+      }
+    } catch {
+      toast.error('Cannot connect to backend server. Make sure api_server.py is running.');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  // Re-run pipeline using cached files from IndexedDB
+  const handleRerunFromCache = useCallback(async (systemName) => {
+    try {
+      const cached = await getUpload(systemName);
+      if (!cached || !cached.modelFile) {
+        toast.error('Cached files not found. Please upload again.');
+        return;
+      }
+
+      setIsUploading(true);
+      const formData = new FormData();
+      formData.append('model_file', cached.modelFile);
+      if (cached.datasetFile) {
+        formData.append('dataset_file', cached.datasetFile);
+      }
+      formData.append('system_name', cached.config?.system_name || systemName);
+      formData.append('application_domain', cached.config?.application_domain || 'general');
+      formData.append('target_column', cached.config?.target_column || '');
+
+      const res = await fetch(`${API_BASE}/api/upload`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        toast.error(err.error || 'Re-run failed');
+      } else {
+        setCurrentSystemName(systemName);
+        addHistory(systemName);
+        setData(null);
+        setMetricsData(null);
+        setCachedSummary(null);
+        setProgress({ current: 0, total: 0, moduleName: '' });
+        setShowUpload(false);
+        setPipelineStatus('running');
+        showLoadingToast('Re-running pipeline from cached files...');
+      }
+    } catch {
+      toast.error('Cannot connect to backend server.');
+    } finally {
+      setIsUploading(false);
+    }
+  }, [addHistory, showLoadingToast]);
+
+  const handleRunDemo = async () => {
+    setIsUploading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/run_demo`, {
+        method: 'POST',
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        toast.error(err.error || 'Failed to start demo pipeline');
+      } else {
+        setCurrentSystemName('Cyber Threat Detection');
+        addHistory('Cyber Threat Detection');
+
+        setData(null);
+        setMetricsData(null);
+        setCachedSummary(null);
+        setProgress({ current: 0, total: 0, moduleName: '' });
+        setShowUpload(false);
+        setPipelineStatus('running');
+        showLoadingToast('Demo pipeline starting...');
+      }
+    } catch {
+      toast.error('Cannot connect to backend server. Make sure api_server.py is running.');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleRunDemo2 = async () => {
+    setIsUploading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/run_demo2`, {
+        method: 'POST',
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        toast.error(err.error || 'Failed to start demo pipeline');
+      } else {
+        setCurrentSystemName('Loan Approval System');
+        addHistory('Loan Approval System');
+
+        setData(null);
+        setMetricsData(null);
+        setCachedSummary(null);
+        setProgress({ current: 0, total: 0, moduleName: '' });
+        setShowUpload(false);
+        setPipelineStatus('running');
+        showLoadingToast('Demo pipeline starting...');
+      }
+    } catch {
+      toast.error('Cannot connect to backend server. Make sure api_server.py is running.');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  // ─── Theme toggle ──────────────────────────────────────────────────
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    document.documentElement.setAttribute('data-theme', next);
+  };
+
+  // ─── Module selection ──────────────────────────────────────────────
+  const openModule = (id) => setActiveModuleId(id);
+  const closeModule = () => setActiveModuleId(null);
+
+  const activeModule = MODULES.find(m => m.id === activeModuleId) || null;
+  const activeResult = data?.module_results?.[activeModuleId] || null;
+
+  // ─── Phase scores for chart ────────────────────────────────────────
+  const phaseChartData = data?.phase_scores
+    ? Object.entries(data.phase_scores).map(([name, score]) => ({
+        name,
+        score: parseFloat(score.toFixed(1)),
+      }))
+    : [];
+
+  const phaseBarColor = (score) => {
+    if (score >= 80) return 'var(--status-pass)';
+    if (score >= 55) return 'var(--status-warning)';
+    return 'var(--status-fail)';
+  };
+
+  const isRunning = pipelineStatus === 'running';
+
+  // ─── Loading state ─────────────────────────────────────────────────
   if (loading) {
     return (
-      <div className="loading-state">
-        <Activity size={48} />
-        <h2>Initializing V&V Interface...</h2>
+      <div style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        height: '100vh', color: 'var(--text-muted)',
+        fontFamily: "'Outfit', sans-serif", fontSize: '14px'
+      }}>
+        Loading pipeline data…
       </div>
     );
   }
-
-  if (!data) {
-    return (
-      <div className="dashboard-container">
-        <div className="glass-panel" style={{ textAlign: 'center', borderColor: 'var(--status-fail)' }}>
-          <AlertTriangle size={48} color="var(--status-fail)" style={{ marginBottom: '16px' }} />
-          <h2>Failed to load V&V data</h2>
-          <p className="subtitle">Could not find data.json in the public directory.</p>
-        </div>
-      </div>
-    );
-  }
-
-  const { overall_score, readiness, total_time_seconds, modules_passed, modules_failed, module_results, modules_errored } = data;
-  
-  // Extract all anomalies from modules
-  const allAnomalies = Object.values(module_results)
-    .flatMap(mod => mod.anomalies || [])
-    .filter(a => a); // Ensure no nulls
-
-  // Format the score
-  const isNeedsImprovement = readiness === 'NEEDS_IMPROVEMENT';
-
   return (
-    <div className="dashboard-container">
-      <header style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '40px' }}>
-        <ShieldAlert size={40} color="var(--accent-cyan)" />
-        <div>
-          <h1 className="title">DRDO V&V Agent</h1>
-          <p className="subtitle" style={{ margin: 0 }}>Automated AI Verification & Validation Dashboard</p>
-        </div>
-      </header>
+    <div className={`app-layout sidebar-open`}>
+      <Toaster 
+        position="top-center" 
+        visibleToasts={4}
+        toastOptions={{
+          style: {
+            background: 'var(--bg-solid)',
+            color: 'var(--text-primary)',
+            border: '1px solid var(--border-subtle)',
+            boxShadow: 'none',
+            borderRadius: 'var(--radius-lg)',
+            fontFamily: "'Inter', sans-serif",
+            padding: '12px 16px'
+          }
+        }}
+      />
 
-      {/* Hero Section */}
-      <div className="grid-hero">
-        <div className="glass-panel score-card">
-          <h3 style={{ color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', fontSize: '0.9rem' }}>Overall Readiness</h3>
-          <div className={`score-value ${isNeedsImprovement ? 'needs_improvement' : 'ready'}`}>
-            {overall_score.toFixed(1)}%
-          </div>
-          <span className={`badge ${isNeedsImprovement ? 'warn' : 'pass'}`}>
-            {readiness.replace(/_/g, ' ')}
-          </span>
-        </div>
+      <Sidebar
+        moduleResults={data?.module_results}
+        activeModuleId={activeModuleId}
+        onSelectModule={openModule}
+        onNewAssessment={() => setShowUpload(true)}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onRunPipeline={() => runPipeline()}
+        isRunning={isRunning}
+        isUploadView={showUpload}
+        uploadHistory={uploadHistory}
+        onLoadHistoryItem={handleLoadHistoryItem}
+        onDeleteHistoryItem={handleDeleteHistoryItem}
+        onRerunFromCache={handleRerunFromCache}
+      />
 
-        <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-          <h3 style={{ marginBottom: '24px' }}>Execution Summary</h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <CheckCircle size={18} color="var(--status-pass)" /> Modules Passed
-              </span>
-              <strong>{modules_passed}</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <AlertTriangle size={18} color="var(--status-fail)" /> Modules Failed/Error
-              </span>
-              <strong>{modules_failed + (modules_errored || 0)}</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <ActivitySquare size={18} color="var(--accent-cyan)" /> Total Time
-              </span>
-              <strong>{total_time_seconds.toFixed(1)}s</strong>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div className={`main-area`}>
 
-      {/* Critical Anomalies Section */}
-      {allAnomalies && allAnomalies.length > 0 && (
-        <div className="glass-panel" style={{ marginBottom: '40px', borderColor: 'rgba(255, 51, 102, 0.3)' }}>
-          <h2 style={{ marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <AlertTriangle color="var(--status-fail)" />
-            Critical Anomalies Detected
-          </h2>
-          <ul className="anomaly-list">
-            {allAnomalies.map((anomaly, index) => (
-              <li key={index} className="anomaly-item">
-                <AlertTriangle className="anomaly-icon" size={20} />
-                <div>
-                  <strong style={{ display: 'block', color: 'var(--text-main)', marginBottom: '4px' }}>[{anomaly.severity}] {anomaly.message || 'Issue Detected'}</strong>
-                  <span style={{ color: 'var(--text-muted)' }}>{anomaly.recommendation || anomaly.description || 'No description provided.'}</span>
+
+        {/* Error banner removed */}
+
+        {showUpload ? (
+          <UploadView
+            onUploadComplete={handleUpload}
+            onRunDemo={handleRunDemo}
+            onRunDemo2={handleRunDemo2}
+            isUploading={isUploading}
+            lastSystemName={currentSystemName}
+          />
+        ) : (
+          <div className="main-content">
+            <div className="acrylic" style={{ marginBottom: '24px', padding: '16px 24px', borderRadius: 'var(--radius-md)' }}>
+              <h1 style={{ fontSize: '22px', margin: 0, color: 'var(--text-primary)', fontWeight: 600, letterSpacing: '-0.01em' }}>
+                {data?.system_name || currentSystemName}
+              </h1>
+            </div>
+            <AiSummary data={data} isRunning={isRunning} apiBase={API_BASE}
+              cachedSummary={cachedSummary} onSummaryLoaded={handleSummaryLoaded} />
+            {data && data.overall_score !== undefined && !isRunning && (
+              <ReportDownload apiBase={API_BASE} data={data} />
+            )}
+            <PipelineStatus data={data} isRunning={isRunning} />
+            <SummaryTiles moduleResults={data?.module_results} isRunning={isRunning} />
+
+            {/* Phase breakdown + module scores side by side */}
+            <div className="overview-row">
+              {(phaseChartData.length > 0 || isRunning) && (
+                <div className="overview-chart">
+                  <h2 className="section-header">Phase Breakdown</h2>
+                  <div className="phase-chart-container acrylic">
+                    {phaseChartData.length > 0 ? (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={phaseChartData} margin={{ left: 0, right: 8, top: 12, bottom: 4 }} barCategoryGap="20%">
+                        <XAxis
+                          dataKey="name"
+                          tick={{ fontSize: 10, fill: 'var(--text-secondary)', fontFamily: "'Inter', sans-serif" }}
+                          axisLine={{ stroke: 'var(--chart-grid)' }}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          domain={[0, 100]}
+                          tick={{ fontSize: 10, fill: 'var(--text-muted)', fontFamily: "'JetBrains Mono', monospace" }}
+                          axisLine={false} tickLine={false} width={28}
+                        />
+                        <Tooltip
+                          content={<ChartTooltip valueSuffix="%" />}
+                          cursor={{ fill: 'var(--chart-cursor)', radius: 4 }}
+                        />
+                        <Bar dataKey="score" radius={[5, 5, 0, 0]} maxBarSize={36}>
+                          {phaseChartData.map((entry, idx) => (
+                            <Cell key={idx} fill={phaseBarColor(entry.score)} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="skeleton skeleton-box" style={{ height: '100%' }} />
+                  )}
                 </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {/* Modules Grid */}
-      <h2 style={{ marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <LayoutDashboard color="var(--accent-cyan)" />
-        Module Validation Details
-      </h2>
-      
-      <div className="grid-modules">
-        {Object.entries(module_results).map(([name, details]) => {
-          let statusClass = details.status === 'PASS' ? 'pass' : (details.status === 'ERROR' ? 'error' : 'fail');
-          if (details.status === 'WARNING') statusClass = 'warn';
-
-          return (
-            <div key={name} className="glass-panel module-card">
-              <div className="module-header">
-                <span className="module-name">{name}</span>
-                <span className={`badge ${statusClass}`}>{details.status}</span>
               </div>
-              <div className="module-score" style={{ marginTop: '8px' }}>
-                {details.score.toFixed(1)}%
-              </div>
-              <div className="progress-bg">
-                <div 
-                  className={`progress-fill ${statusClass}`} 
-                  style={{ width: `${Math.max(0, details.score)}%` }}
-                />
+            )}
+
+            <div className="overview-scores">
+              <h2 className="section-header">Module Scores</h2>
+              <div className="score-list">
+                {MODULES.map(mod => {
+                  const r = data?.module_results?.[mod.id];
+                  if (!r && !isRunning) return null;
+                  
+                  const isThisRunning = runningModuleId === mod.id;
+                  const st = r ? getModuleStatus(r) : 'idle';
+                  
+                  return (
+                    <div key={mod.id} className={`score-row ${isThisRunning ? 'running' : ''}`} onClick={() => openModule(mod.id)}>
+                      <span className={`sidebar-dot ${isThisRunning ? 'running' : st}`} />
+                      <span className="score-row-name">{mod.shortName}</span>
+                      {r ? (
+                        <span className="score-row-value" style={{ color: `var(--status-${st === 'error' ? 'fail' : st})` }}>
+                          {typeof r.score === 'number' ? `${r.score.toFixed(1)}%` : '—'}
+                        </span>
+                      ) : (
+                        <div className="skeleton skeleton-text" style={{ width: 40, height: 14, margin: 0 }} />
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
-          );
-        })}
+          </div>
+
+          <h2 className="section-header">Module Results</h2>
+          <div className="module-grid">
+            {MODULES.map(mod => (
+              <ModuleCard
+                key={mod.id}
+                module={mod}
+                result={data?.module_results?.[mod.id]}
+                onClick={() => openModule(mod.id)}
+                isRunning={runningModuleId === mod.id || (isRunning && !data?.module_results?.[mod.id])}
+              />
+            ))}
+          </div>
+          </div>
+        )}
       </div>
+
+      {/* Detail modal */}
+      {!showUpload && activeModuleId && (
+        <ModuleDetail
+          module={activeModule}
+          result={activeResult}
+          onClose={closeModule}
+          metricsData={metricsData}
+          onRunModule={(id) => runPipeline(id)}
+          isRunning={isRunning && runningModuleId === activeModuleId}
+        />
+      )}
     </div>
   );
 }
-
-export default App;

@@ -1,3 +1,5 @@
+flask
+flask-cors
 joblib
 matplotlib
 numpy
@@ -7,3 +9,6 @@ scipy
 seaborn
 scikit-learn
 pyyaml
+python-dotenv
+google-genai
+reportlab

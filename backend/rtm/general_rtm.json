@@ -1,0 +1,66 @@
+{
+  "system_name": "AI System",
+  "domain": "general",
+  "requirements": [
+    {
+      "id": "GEN-REQ-001",
+      "title": "Classification Accuracy",
+      "description": "The model must achieve strong overall accuracy on the held-out test set.",
+      "type": "Functional",
+      "priority": "High",
+      "acceptance_criteria": [
+        "The model must achieve an overall accuracy of at least 88%."
+      ],
+      "source": "System Requirements Spec",
+      "version": "1.0"
+    },
+    {
+      "id": "GEN-REQ-002",
+      "title": "Prediction Precision",
+      "description": "Positive predictions must be reliable to limit false positives.",
+      "type": "Functional",
+      "priority": "High",
+      "acceptance_criteria": [
+        "The model must achieve a precision of at least 85%."
+      ],
+      "source": "System Requirements Spec",
+      "version": "1.0"
+    },
+    {
+      "id": "GEN-REQ-003",
+      "title": "Prediction Recall",
+      "description": "The model must detect the majority of true positive cases.",
+      "type": "Functional",
+      "priority": "High",
+      "acceptance_criteria": [
+        "The model must achieve a recall of at least 82%."
+      ],
+      "source": "System Requirements Spec",
+      "version": "1.0"
+    },
+    {
+      "id": "GEN-REQ-004",
+      "title": "Balanced Performance",
+      "description": "The model must balance precision and recall.",
+      "type": "Functional",
+      "priority": "Medium",
+      "acceptance_criteria": [
+        "The model must achieve an F1 score of at least 83%."
+      ],
+      "source": "System Requirements Spec",
+      "version": "1.0"
+    },
+    {
+      "id": "GEN-REQ-005",
+      "title": "Generalisation",
+      "description": "The model must generalise to unseen data without severe overfitting.",
+      "type": "Functional",
+      "priority": "Medium",
+      "acceptance_criteria": [
+        "The model must achieve an accuracy of at least 82% on unseen data."
+      ],
+      "source": "Model Validation Standard",
+      "version": "1.0"
+    }
+  ]
+}

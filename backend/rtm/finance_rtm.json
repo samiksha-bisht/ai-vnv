@@ -1,0 +1,78 @@
+{
+  "system_name": "Loan Approval System",
+  "domain": "finance",
+  "requirements": [
+    {
+      "id": "FIN-REQ-001",
+      "title": "Approval Decision Accuracy",
+      "description": "The loan approval model must classify applications with high overall accuracy on the held-out test set.",
+      "type": "Functional",
+      "priority": "High",
+      "acceptance_criteria": [
+        "The model must achieve an overall accuracy of at least 90%."
+      ],
+      "source": "Credit Risk Policy",
+      "version": "1.0"
+    },
+    {
+      "id": "FIN-REQ-002",
+      "title": "Precision of Approvals",
+      "description": "Approved applications must be reliable, minimising costly false approvals (defaults).",
+      "type": "Functional",
+      "priority": "High",
+      "acceptance_criteria": [
+        "The model must achieve a precision of at least 88%."
+      ],
+      "source": "Credit Risk Policy",
+      "version": "1.0"
+    },
+    {
+      "id": "FIN-REQ-003",
+      "title": "Recall of Eligible Applicants",
+      "description": "Eligible applicants should not be wrongly rejected, ensuring fair access to credit.",
+      "type": "Functional",
+      "priority": "High",
+      "acceptance_criteria": [
+        "The model must achieve a recall of at least 85%."
+      ],
+      "source": "Fair Lending Guidelines",
+      "version": "1.0"
+    },
+    {
+      "id": "FIN-REQ-004",
+      "title": "Balanced Predictive Performance",
+      "description": "The model must balance precision and recall across approve/deny classes.",
+      "type": "Functional",
+      "priority": "Medium",
+      "acceptance_criteria": [
+        "The model must achieve an F1 score of at least 86%."
+      ],
+      "source": "Model Risk Management",
+      "version": "1.0"
+    },
+    {
+      "id": "FIN-REQ-005",
+      "title": "Consistent Generalisation",
+      "description": "The model must generalise to unseen applicants without severe overfitting.",
+      "type": "Functional",
+      "priority": "Medium",
+      "acceptance_criteria": [
+        "The model must achieve an accuracy of at least 85% on unseen applicants."
+      ],
+      "source": "Model Validation Standard",
+      "version": "1.0"
+    },
+    {
+      "id": "FIN-REQ-006",
+      "title": "Decision Quality Threshold",
+      "description": "Overall decision quality must meet the minimum bar for automated adjudication.",
+      "type": "Functional",
+      "priority": "High",
+      "acceptance_criteria": [
+        "The model must achieve a precision of at least 85% for approved loans."
+      ],
+      "source": "Credit Risk Policy",
+      "version": "1.0"
+    }
+  ]
+}

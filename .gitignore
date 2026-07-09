@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Generated V&V artifacts (regenerated at runtime by the pipeline)
+backend/modules/*.txt
+backend/modules/*.png
+backend/modules/*.csv
+backend/modules/*.json
+backend/modules/*.md
+outputs/*
+!outputs/.gitkeep
+!outputs/vnv_reports/
+
+# Copied frontend data (synced at runtime from outputs/)
+frontend/public/data.json
+frontend/public/metrics.json
+frontend/public/outputs/
+
+# Uploads (user files, now cached client-side in IndexedDB)
+uploads/*
+!uploads/.gitkeep
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Type checker config
+pyrightconfig.json
