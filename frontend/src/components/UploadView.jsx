@@ -122,10 +122,13 @@ export default function UploadView({ onUploadComplete, onRunDemo, onRunDemo2, is
   const selectedDomainLabel = DOMAIN_OPTIONS.find(d => d.value === domain)?.label || 'Select Domain';
 
   return (
-    <div className="upload-view-container">
-      <div className="upload-card acrylic">
-        <h1 className="upload-title">New AI V&V Assessment</h1>
-        <p className="upload-subtitle">Upload your AI model and evaluation dataset to begin the verification and validation pipeline.</p>
+    <div className="main-content" style={{ display: 'flex', justifyContent: 'center' }}>
+      <div style={{ width: '100%', maxWidth: '700px' }}>
+        <div className="system-name-container">
+          <h1 className="system-name-header">New Assessment</h1>
+        </div>
+        <div className="upload-card acrylic">
+          <p className="upload-subtitle">Upload your AI model and evaluation dataset to begin the verification and validation pipeline.</p>
 
         <form onSubmit={handleSubmit} className="upload-form">
           <div className="upload-dropzones">
@@ -253,6 +256,7 @@ export default function UploadView({ onUploadComplete, onRunDemo, onRunDemo2, is
             </button>
           </div>
         </form>
+      </div>
       </div>
     </div>
   );

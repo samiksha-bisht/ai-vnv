@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { HugeiconsIcon } from '@hugeicons/react';
+import { SidebarLeftIcon } from '@hugeicons/core-free-icons';
 import { MODULES, getModuleStatus } from './data/moduleConfig';
 import Sidebar from './components/Sidebar';
 import PipelineStatus from './components/PipelineStatus';
@@ -36,6 +37,9 @@ export default function App() {
 
   // Per-run AI summary cache — so switching history items shows the right summary
   const [cachedSummary, setCachedSummary] = useState(null);
+
+  // Responsive mobile sidebar state
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const eventSourceRef = useRef(null);
   const toastIdRef = useRef(null);
@@ -493,7 +497,7 @@ export default function App() {
     );
   }
   return (
-    <div className={`app-layout sidebar-open`}>
+    <div className={`app-layout ${mobileSidebarOpen ? 'sidebar-open' : ''}`}>
       <Toaster 
         position="top-center" 
         visibleToasts={4}
@@ -510,6 +514,21 @@ export default function App() {
         }}
       />
 
+      {/* Floating Toggle Button for Mobile */}
+      <button 
+        className="mobile-sidebar-toggle"
+        onClick={() => setMobileSidebarOpen(prev => !prev)}
+        aria-label="Toggle navigation menu"
+      >
+        <HugeiconsIcon icon={SidebarLeftIcon} size={20} />
+      </button>
+
+      {/* Backdrop Scrim for Mobile */}
+      <div 
+        className={`sidebar-scrim-mobile ${mobileSidebarOpen ? 'active' : ''}`}
+        onClick={() => setMobileSidebarOpen(false)}
+      />
+
       <Sidebar
         moduleResults={data?.module_results}
         activeModuleId={activeModuleId}
@@ -524,6 +543,8 @@ export default function App() {
         onLoadHistoryItem={handleLoadHistoryItem}
         onDeleteHistoryItem={handleDeleteHistoryItem}
         onRerunFromCache={handleRerunFromCache}
+        openMobile={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
       />
 
       <div className={`main-area`}>
@@ -541,8 +562,8 @@ export default function App() {
           />
         ) : (
           <div className="main-content">
-            <div className="acrylic" style={{ marginBottom: '24px', padding: '16px 24px', borderRadius: 'var(--radius-md)' }}>
-              <h1 style={{ fontSize: '22px', margin: 0, color: 'var(--text-primary)', fontWeight: 600, letterSpacing: '-0.01em' }}>
+            <div className="system-name-container">
+              <h1 className="system-name-header">
                 {data?.system_name || currentSystemName}
               </h1>
             </div>

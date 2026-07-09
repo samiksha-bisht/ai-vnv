@@ -8,15 +8,31 @@ import { SidebarLeftIcon, PlusSignIcon, PlayIcon, Sun01Icon, Moon01Icon, Cancel0
 export default function Sidebar({
   moduleResults, activeModuleId,
   onSelectModule, onNewAssessment, theme, onToggleTheme, onRunPipeline, isRunning,
-  isUploadView, uploadHistory, onLoadHistoryItem, onDeleteHistoryItem, onRerunFromCache
+  isUploadView, uploadHistory, onLoadHistoryItem, onDeleteHistoryItem, onRerunFromCache,
+  openMobile = false, onCloseMobile = null
 }) {
   const grouped = MODULE_CATEGORIES.map(cat => ({
     category: cat,
     modules: MODULES.filter(m => m.category === cat),
   })).filter(g => g.modules.length > 0);
 
+  const handleSelectModule = (id) => {
+    onSelectModule(id);
+    if (onCloseMobile) onCloseMobile();
+  };
+
+  const handleNewAssessment = () => {
+    onNewAssessment();
+    if (onCloseMobile) onCloseMobile();
+  };
+
+  const handleLoadHistoryItem = (item) => {
+    onLoadHistoryItem(item);
+    if (onCloseMobile) onCloseMobile();
+  };
+
   return (
-    <nav className="sidebar acrylic" aria-label="Module navigation" style={{ overflow: 'hidden' }}>
+    <nav className={`sidebar acrylic ${openMobile ? 'open-mobile' : ''}`} aria-label="Module navigation" style={{ overflow: 'hidden' }}>
       <div style={{ flexShrink: 0 }}>
         {/* Header row: title + theme toggle */}
         <div className="sidebar-header">
@@ -30,6 +46,15 @@ export default function Sidebar({
             >
               {theme === 'dark' ? <HugeiconsIcon icon={Sun01Icon} size={22} /> : <HugeiconsIcon icon={Moon01Icon} size={22} />}
             </button>
+            {onCloseMobile && (
+              <button
+                className="sidebar-close-btn"
+                onClick={onCloseMobile}
+                aria-label="Close sidebar"
+              >
+                <HugeiconsIcon icon={Cancel01Icon} size={22} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -39,7 +64,7 @@ export default function Sidebar({
             <button
               className="btn btn-primary"
               style={{ flex: 1, justifyContent: 'center', opacity: isRunning ? 0.5 : 1, cursor: isRunning ? 'not-allowed' : 'pointer' }}
-              onClick={onNewAssessment}
+              onClick={handleNewAssessment}
               disabled={isRunning}
             >
               <HugeiconsIcon icon={PlusSignIcon} size={14} /> New
@@ -70,8 +95,8 @@ export default function Sidebar({
                   className="sidebar-item" 
                   style={{ cursor: h.data ? 'pointer' : 'default', padding: '8px 16px', opacity: h.data ? 1 : 0.6, position: 'relative' }}
                   onClick={() => {
-                    if (h.data && onLoadHistoryItem) {
-                      onLoadHistoryItem(h);
+                    if (h.data) {
+                      handleLoadHistoryItem(h);
                     }
                   }}
                 >
@@ -152,7 +177,7 @@ export default function Sidebar({
                   <button
                     key={mod.id}
                     className={`sidebar-item ${activeModuleId === mod.id ? 'active' : ''}`}
-                    onClick={() => onSelectModule(mod.id)}
+                    onClick={() => handleSelectModule(mod.id)}
                     id={`sidebar-${mod.id}`}
                   >
                     <span className={`sidebar-dot ${status}`} />
