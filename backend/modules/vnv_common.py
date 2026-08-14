@@ -153,20 +153,25 @@ class VnVConfig:
     application_domain: str = "general"
     output_dir: str = "./vnv_reports"
     criticality_level: str = "CL3"
-    safety_level: str = "medium"
+    ai_module_criticality: str = "AICL_M"
+    safety_level: str = "standard"
     security_level: str = "standard"
     verbose: bool = True
     
-    # Dynamic runtime parameters. Defaults assume the pipeline runs from the
-    # project 'outputs/' directory (as the API server and the orchestrator's
-    # __main__ do), so demo assets in 'data/' are one level up. The API server
-    # always overrides these with absolute paths.
-    model_path: str = "../data/cyber_rf_model.joblib"
-    dataset_path: str = "../data/cyber_test_data.csv"
-    target_column: str = "is_malware"
+    # Dynamic runtime parameters. Defaults to the Indian Airlines model.
+    # The API server overrides these with absolute paths for uploaded systems.
+    model_path: str = "../data/airline_delay_model.joblib"
+    dataset_path: str = "../data/airline_test_data.csv"
+    target_column: str = "flight_delay_risk"
 
     def __post_init__(self):
-        """Create output directory if it doesn't exist"""
+        """Create output directory if it doesn't exist and ensure absolute paths"""
+        if self.model_path and not os.path.isabs(self.model_path) and os.path.exists(self.model_path):
+            self.model_path = os.path.abspath(self.model_path)
+        if self.dataset_path and not os.path.isabs(self.dataset_path) and os.path.exists(self.dataset_path):
+            self.dataset_path = os.path.abspath(self.dataset_path)
+        if self.output_dir and not os.path.isabs(self.output_dir):
+            self.output_dir = os.path.abspath(self.output_dir)
         os.makedirs(self.output_dir, exist_ok=True)
 
     def get_report_path(self, module_name: str, extension: str = "txt") -> str:

@@ -9,6 +9,9 @@ frontend/node_modules/
 frontend/dist/
 
 # Generated V&V artifacts (regenerated at runtime by the pipeline)
+*.txt
+*.png
+*.csv
 backend/modules/*.txt
 backend/modules/*.png
 backend/modules/*.csv
@@ -16,7 +19,7 @@ backend/modules/*.json
 backend/modules/*.md
 outputs/*
 !outputs/.gitkeep
-!outputs/vnv_reports/
+vnv_reports/
 
 # Copied frontend data (synced at runtime from outputs/)
 frontend/public/data.json
@@ -39,3 +42,12 @@ Thumbs.db
 
 # Type checker config
 pyrightconfig.json
+
+# Documentation & Large Guidelines / Extracted Text
+docs/
+*.pdf
+scratch_*.txt
+
+# Large Raw Datasets
+data/Air-Clean.csv
+

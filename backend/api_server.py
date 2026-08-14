@@ -34,7 +34,7 @@ import report_generator
 
 MODULES_DIR = os.path.join(BACKEND_DIR, 'modules')
 OUTPUTS_DIR = os.path.join(PROJECT_ROOT, 'outputs')
-VNV_REPORTS_DIR = os.path.join(OUTPUTS_DIR, 'vnv_reports')
+VNV_REPORTS_DIR = os.path.join(PROJECT_ROOT, 'vnv_reports')
 FRONTEND_PUBLIC = os.path.join(PROJECT_ROOT, 'frontend', 'public')
 UPLOADS_DIR = os.path.join(PROJECT_ROOT, 'uploads')
 DATA_DIR = os.path.join(PROJECT_ROOT, 'data')
@@ -55,11 +55,15 @@ pipeline_state = {
     'error': None,
     'start_time': None,
     'config': {
-        'system_name': 'Demo AI System',
-        'application_domain': 'general',
-        'target_column': 'is_malware',
-        'model_path': 'data/cyber_rf_model.joblib',
-        'dataset_path': 'data/cyber_test_data.csv'
+        'system_name': 'Indian Airlines Flight Delay & Congestion Predictor',
+        'application_domain': 'aerospace',
+        'target_column': 'flight_delay_risk',
+        'model_path': 'data/airline_delay_model.joblib',
+        'dataset_path': 'data/airline_test_data.csv',
+        'criticality_level': 'CL2',
+        'ai_module_criticality': 'AICL_H',
+        'safety_level': 'high',
+        'security_level': 'standard',
     }
 }
 
@@ -68,8 +72,8 @@ pipeline_state = {
 MODULE_DEPENDENCIES = {
     'vnv_rigor': ['criticality_assessment'],
     'human_intervention': ['criticality_assessment'],
-    'rigor_checklist': ['vnv_rigor'],
-    'deployment': ['model_validation'],
+    'rigor_checklist': ['criticality_assessment', 'vnv_rigor'],
+    'deployment': ['criticality_assessment', 'model_validation'],
     'metrics': ['data_validation', 'model_validation'],
 }
 
@@ -199,6 +203,7 @@ def _run_pipeline_thread(module_id=None, run_ids=None):
             safety_level=user_config.get('safety_level', 'medium'),
             security_level=user_config.get('security_level', 'standard'),
             criticality_level=user_config.get('criticality_level', 'CL3'),
+            ai_module_criticality=user_config.get('ai_module_criticality', 'AICL_M'),
         )
         agent = VnVAgent(config)
 
@@ -320,6 +325,10 @@ def upload_files():
     system_name = request.form.get('system_name', 'Uploaded AI System')
     application_domain = request.form.get('application_domain', 'general')
     target_column = request.form.get('target_column', '')
+    criticality_level = request.form.get('criticality_level', 'CL3')
+    safety_level = request.form.get('safety_level', 'medium')
+    security_level = request.form.get('security_level', 'standard')
+    ai_module_criticality = request.form.get('ai_module_criticality', 'AICL_M')
 
     # Update pipeline config
     pipeline_state['config'] = {
@@ -327,7 +336,11 @@ def upload_files():
         'application_domain': application_domain,
         'target_column': target_column,
         'model_path': model_path,
-        'dataset_path': dataset_path
+        'dataset_path': dataset_path,
+        'criticality_level': criticality_level,
+        'safety_level': safety_level,
+        'security_level': security_level,
+        'ai_module_criticality': ai_module_criticality,
     }
 
     # Automatically start pipeline after upload
@@ -356,11 +369,15 @@ def run_demo():
         return jsonify({'error': 'Pipeline is already running.'}), 409
 
     pipeline_state['config'] = {
-        'system_name': 'Cyber Threat Detection',
-        'application_domain': 'general',
-        'target_column': 'is_malware',
-        'model_path': 'data/cyber_rf_model.joblib',
-        'dataset_path': 'data/cyber_test_data.csv'
+        'system_name': 'Indian Airlines Flight Delay & Congestion Predictor',
+        'application_domain': 'aerospace',
+        'target_column': 'flight_delay_risk',
+        'model_path': 'data/airline_delay_model.joblib',
+        'dataset_path': 'data/airline_test_data.csv',
+        'criticality_level': 'CL2',
+        'ai_module_criticality': 'AICL_H',
+        'safety_level': 'high',
+        'security_level': 'standard',
     }
 
     pipeline_state['status'] = 'running'

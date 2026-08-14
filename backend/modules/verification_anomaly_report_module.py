@@ -55,7 +55,7 @@ import warnings
 
 warnings.filterwarnings('ignore')
 
-__all__ = ['AnomalySeverity', 'AnomalyType', 'AnomalyStatus', 'Anomaly', 'AnomalyMetrics', 'AnomalyReporter']
+__all__ = ['Table23AnomalyCode', 'Table25Classification', 'AnomalySeverity', 'AnomalyType', 'AnomalyStatus', 'Anomaly', 'AnomalyMetrics', 'AnomalyReporter']
 
 # Set style for better plots
 plt.style.use('seaborn-v0_8-darkgrid')
@@ -65,8 +65,45 @@ sns.set_palette("husl")
 # ENUMS AND DATA CLASSES
 # ============================================================================
 
+class Table23AnomalyCode(Enum):
+    """DRDO Table 23 - Anomaly Report Codes"""
+    A1 = "Documentation Problem"
+    A2 = "Ambiguous Statement"
+    A3 = "Incomplete Item"
+    A4 = "Incorrect Item"
+    A5 = "Missing Item"
+    A6 = "Conflicting Items"
+    A7 = "Confusing Items"
+    A8 = "Redundant Items"
+    A9 = "Illogical Item"
+    A10 = "Non-Verifiable Item"
+
+    @classmethod
+    def from_string(cls, val: str):
+        if not val: return cls.A1
+        v = str(val).upper().strip()
+        for member in cls:
+            if member.name == v or member.value.upper() in v:
+                return member
+        return cls.A1
+
+class Table25Classification(Enum):
+    """DRDO Table 25 - Code Anomaly Classification Description"""
+    AC1 = "Urgent (System crash/data loss/jeopardizes personnel)"
+    AC2 = "High (Impairment of critical functions, no workaround)"
+    AC3 = "Low (Inconvenience or annoyance)"
+    AC4 = "None (Enhancement or minor observation)"
+
+    @classmethod
+    def from_severity(cls, sev: str):
+        s = str(sev).upper().strip()
+        if 'CRITICAL' in s or 'URGENT' in s or 'AC1' in s: return cls.AC1
+        if 'HIGH' in s or 'AC2' in s: return cls.AC2
+        if 'MEDIUM' in s or 'LOW' in s or 'AC3' in s: return cls.AC3
+        return cls.AC4
+
 class AnomalySeverity(Enum):
-    """Anomaly severity levels"""
+    """Anomaly severity levels (aligned with DRDO Table 25)"""
     CRITICAL = 5
     HIGH = 4
     MEDIUM = 3
@@ -85,11 +122,11 @@ class AnomalySeverity(Enum):
     
     def get_action(self):
         actions = {
-            "CRITICAL": "Immediate action required - Stop work",
-            "HIGH": "Urgent action required - Address within 24 hours",
-            "MEDIUM": "Action required - Address within 1 week",
-            "LOW": "Monitor - Address in next sprint",
-            "INFO": "Informational - No action required"
+            "CRITICAL": "Immediate action required - Stop work (AC1)",
+            "HIGH": "Urgent action required - Address within 24 hours (AC2)",
+            "MEDIUM": "Action required - Address within 1 week (AC3)",
+            "LOW": "Monitor - Address in next sprint (AC3)",
+            "INFO": "Informational - No action required (AC4)"
         }
         return actions.get(self.name, "Review as needed")
 

@@ -25,7 +25,7 @@ export const MODULES = [
     name: 'Requirements Verification',
     shortName: 'Req Verification',
     category: 'V&V Modules',
-    description: 'Verify alignment of ML activities with system requirements. Reviews documentation for traceability and versioning, ensures AI requirements cover functional and non-functional requirements, and generates test cases based on acceptance criteria.',
+    description: 'Verify bidirectional requirements traceability (RTM), ML task alignment, and requirement completeness per DRDO Table 11.',
     dashboardImages: [
       { src: '/outputs/requirements_verification_dashboard.png', label: 'Requirements Verification Dashboard' },
     ],
@@ -36,7 +36,7 @@ export const MODULES = [
     name: 'Requirements Validation',
     shortName: 'Req Validation',
     category: 'V&V Modules',
-    description: 'Validate that the AI system performs its intended functions correctly by conducting various scenario tests.',
+    description: 'Validate system behavior through scenario-based functional testing and acceptance criteria per DRDO Table 12.',
     dashboardImages: [
       { src: '/outputs/functional_validation_dashboard.png', label: 'Functional Validation Dashboard' },
     ],
@@ -47,7 +47,7 @@ export const MODULES = [
     name: 'Data Validation',
     shortName: 'Data Validation',
     category: 'V&V Modules',
-    description: 'Validate the quality and quantity of data used for training and testing. Evaluates data sources for reliability, labeling, cleaning, pre-processing, completeness, and bias.',
+    description: 'Validate dataset quality, bias, diversity, and out-of-distribution (OOD) resilience per DRDO Table 8 & Table 14.',
     dashboardImages: [],
   },
   {
@@ -56,7 +56,7 @@ export const MODULES = [
     name: 'Training Validation',
     shortName: 'Training',
     category: 'V&V Modules',
-    description: 'Validate the model\'s training effectiveness. Evaluates model performance on real and mixed datasets, detects overfitting, and ensures generalization to unseen data.',
+    description: 'Validate training effectiveness, evaluate model performance on real and mixed datasets, detect overfitting, and ensure generalization.',
     dashboardImages: [
       { src: '/outputs/learning_curves.png', label: 'Learning Curves' },
     ],
@@ -67,7 +67,7 @@ export const MODULES = [
     name: 'Model Validation',
     shortName: 'Model',
     category: 'V&V Modules',
-    description: 'Validate the appropriateness of the model choice. Assesses model architecture, hyperparameters, and verifies predictions on unseen data.',
+    description: 'Validate model architecture, generalization, and compliance with weighted scoring per DRDO Table 15 & Table 17.',
     dashboardImages: [],
   },
   {
@@ -76,7 +76,7 @@ export const MODULES = [
     name: 'Deployment Validation',
     shortName: 'Deployment',
     category: 'V&V Modules',
-    description: 'Test the AI module in its deployment environment. Integrates with software and hardware, and tests the model\'s safe functioning in real-world interactions.',
+    description: 'Validate deployment readiness, architecture, operational procedures, and human-machine teaming per DRDO Table 9 (Tasks 57–63).',
     dashboardImages: [
       { src: '/outputs/deployment_monitoring.png', label: 'Deployment Monitoring' },
     ],
@@ -87,7 +87,7 @@ export const MODULES = [
     name: 'Robustness',
     shortName: 'Robustness',
     category: 'V&V Modules',
-    description: 'Assess model robustness under various conditions including noise robustness, edge case testing, and adversarial attack vulnerability.',
+    description: 'Assess model resilience under noise, edge cases, distributional shift, and adversarial attack vulnerability.',
     dashboardImages: [],
   },
   {
@@ -96,7 +96,7 @@ export const MODULES = [
     name: 'Safety',
     shortName: 'Safety',
     category: 'V&V Modules',
-    description: 'Ensure compliance with safety standards (ISO, IEEE). Conduct failure mode and effects analysis (FMEA).',
+    description: 'Ensure compliance with safety standards (ISO, IEEE), conduct failure mode and effects analysis (FMEA), and hazard mitigation.',
     dashboardImages: [
       { src: '/outputs/safety_assessment_dashboard.png', label: 'Safety Assessment Dashboard' },
     ],
@@ -107,7 +107,7 @@ export const MODULES = [
     name: 'Security',
     shortName: 'Security',
     category: 'V&V Modules',
-    description: 'Assess security threats and mitigation using STRIDE/DREAD threat modeling and access control evaluation.',
+    description: 'Assess security threats and mitigation using STRIDE/DREAD threat modeling and access control evaluation per DRDO Table 8.',
     dashboardImages: [
       { src: '/outputs/security_assessment_dashboard.png', label: 'Security Assessment Dashboard' },
     ],
@@ -118,7 +118,7 @@ export const MODULES = [
     name: 'Privacy',
     shortName: 'Privacy',
     category: 'V&V Modules',
-    description: 'Ensure compliance with data protection regulations. Verify data protection measures and anonymization techniques.',
+    description: 'Assess PII detection, k-anonymity, data minimization, and privacy compliance per DRDO advisory guidelines.',
     dashboardImages: [
       { src: '/outputs/privacy_assessment_dashboard.png', label: 'Privacy Assessment Dashboard' },
     ],
@@ -131,7 +131,7 @@ export const MODULES = [
     name: 'Risk Assessment Matrix',
     shortName: 'Risk Matrix',
     category: 'Risk & Criticality',
-    description: 'Evaluate risks for each task. Creates a risk matrix based on mission objectives and potential consequences.',
+    description: 'Maintain the project risk register, assess likelihood and consequence against mission objectives per DRDO Section 3.1 & Appendix B.',
     dashboardImages: [
       { src: '/outputs/risk_assessment_dashboard.png', label: 'Risk Assessment Dashboard' },
       { src: '/outputs/risk_matrix_heatmap.png', label: 'Risk Matrix Heatmap' },
@@ -143,7 +143,7 @@ export const MODULES = [
     name: 'Criticality Level Assessment',
     shortName: 'Criticality',
     category: 'Risk & Criticality',
-    description: 'Classify software based on risk levels using CL1–CL5 classifications.',
+    description: 'Classify software criticality level (CL1–CL5) based on failure consequences per DRDO Table 1.',
     dashboardImages: [
       { src: '/outputs/criticality_dashboard_Demo_AI_System.png', label: 'Criticality Dashboard' },
     ],
@@ -154,7 +154,7 @@ export const MODULES = [
     name: 'AI Module Criticality',
     shortName: 'Module Crit.',
     category: 'Risk & Criticality',
-    description: 'Determine the criticality of AI modules. Classify modules as High, Medium, or Low impact.',
+    description: 'Determine AI module criticality (AICL_H, AICL_M, AICL_L) based on decision impact per DRDO Table 2.',
     dashboardImages: [
       { src: '/outputs/ai_module_criticality_dashboard.png', label: 'AI Module Criticality Dashboard' },
     ],
@@ -165,7 +165,7 @@ export const MODULES = [
     name: 'Human Intervention',
     shortName: 'Human Oversight',
     category: 'Risk & Criticality',
-    description: 'Determine the level of human oversight required. Assign oversight based on risk classifications.',
+    description: 'Determine required human oversight level (HIL, HOL, HOOL) based on system and module criticality per DRDO Section 4.',
     dashboardImages: [
       { src: '/outputs/human_intervention_dashboard_Demo_AI_System.png', label: 'Human Intervention Dashboard' },
     ],
@@ -176,7 +176,7 @@ export const MODULES = [
     name: 'V&V Rigor Levels',
     shortName: 'Rigor Levels',
     category: 'Risk & Criticality',
-    description: 'Map V&V rigor levels (R1–R5) to criticality. Assign appropriate V&V levels based on risk classifications.',
+    description: 'Map V&V Rigor Level (AIVV_N, AIVV_E, AIVV_C) from system criticality and AI module criticality per DRDO Table 3.',
     dashboardImages: [
       { src: '/outputs/vnv_rigor_dashboard_Demo_AI_System.png', label: 'V&V Rigor Dashboard' },
     ],
@@ -189,7 +189,7 @@ export const MODULES = [
     name: 'Rigor Checklists',
     shortName: 'Checklists',
     category: 'Checklists',
-    description: 'Generate checklists based on assigned rigor level. Covers test data, requirements verification/validation, data validation, model verification/validation, training validation, performance validation, safety, and reliability checks.',
+    description: 'Generate V&V activity checklists tailored to AIVV_N / AIVV_E / AIVV_C rigor levels per DRDO Table 5.',
     dashboardImages: [
       { src: '/outputs/vnv_checklist_effort_Demo_AI_System.png', label: 'Checklist Effort Dashboard' },
     ],
@@ -205,7 +205,7 @@ export const MODULES = [
     name: 'Metrics Generation',
     shortName: 'Metrics',
     category: 'Metrics',
-    description: 'Calculate various metrics during V&V including requirements anomaly density, design anomaly density, test coverage, test adequacy, test effectiveness, and defect severity.',
+    description: 'Calculate comprehensive V&V metrics including anomaly density, test coverage, defect severity, and quality indicators per DRDO guidelines.',
     dashboardImages: [
       { src: '/outputs/metrics_dashboard.png', label: 'Metrics Dashboard' },
     ],

@@ -57,7 +57,7 @@ import hashlib
 
 warnings.filterwarnings('ignore')
 
-__all__ = ['ObservationCategory', 'ObservationSeverity', 'ObservationStatus', 'SymptomType', 'TestObservation', 'ObservationMetrics', 'TestObserver']
+__all__ = ['Table24ValidationCode', 'Table25Classification', 'ObservationCategory', 'ObservationSeverity', 'ObservationStatus', 'SymptomType', 'TestObservation', 'ObservationMetrics', 'TestObserver']
 
 # Set style for better plots
 plt.style.use('seaborn-v0_8-darkgrid')
@@ -66,6 +66,47 @@ sns.set_palette("husl")
 # ============================================================================
 # ENUMS AND DATA CLASSES
 # ============================================================================
+
+class Table24ValidationCode(Enum):
+    """DRDO Table 24 - Validation codes for Anomalies"""
+    V1 = "Operating system crash"
+    V2 = "Program Hung-Up"
+    V3 = "Program crash"
+    V4 = "Input Problem"
+    V5 = "Wrong input accepted"
+    V6 = "Description incorrect or missing"
+    V7 = "Parameters incomplete or missing"
+    V8 = "Output problem"
+    V9 = "Wrong format"
+    V10 = "Incomplete/missing"
+    V11 = "Cosmetic"
+    V12 = "Failed required performance"
+    V13 = "System error message"
+    V14 = "Other"
+
+    @classmethod
+    def from_string(cls, val: str):
+        if not val: return cls.V14
+        v = str(val).upper().strip()
+        for member in cls:
+            if member.name == v or member.value.upper() in v:
+                return member
+        return cls.V14
+
+class Table25Classification(Enum):
+    """DRDO Table 25 - Code Anomaly Classification Description"""
+    AC1 = "Urgent (System crash/data loss/jeopardizes personnel)"
+    AC2 = "High (Impairment of critical functions, no workaround)"
+    AC3 = "Low (Inconvenience or annoyance)"
+    AC4 = "None (Enhancement or minor observation)"
+
+    @classmethod
+    def from_severity(cls, sev: str):
+        s = str(sev).upper().strip()
+        if 'CRITICAL' in s or 'URGENT' in s or 'BLOCKER' in s or 'AC1' in s: return cls.AC1
+        if 'HIGH' in s or 'MAJOR' in s or 'AC2' in s: return cls.AC2
+        if 'MEDIUM' in s or 'LOW' in s or 'NORMAL' in s or 'MINOR' in s or 'AC3' in s: return cls.AC3
+        return cls.AC4
 
 class ObservationCategory(Enum):
     """Test observation categories"""
@@ -81,13 +122,13 @@ class ObservationCategory(Enum):
     PROCESS = "Process Issue"
 
 class ObservationSeverity(Enum):
-    """Observation severity levels"""
-    BLOCKER = 6  # Cannot proceed with testing
-    CRITICAL = 5  # System crash, data loss, safety issue
-    MAJOR = 4    # Major feature broken
-    NORMAL = 3   # Minor issue, workaround exists
-    MINOR = 2    # Cosmetic, documentation issues
-    TRIVIAL = 1  # Informational only
+    """Observation severity levels (aligned with Table 25)"""
+    BLOCKER = 6  # AC1
+    CRITICAL = 5  # AC1
+    MAJOR = 4    # AC2
+    NORMAL = 3   # AC3
+    MINOR = 2    # AC3
+    TRIVIAL = 1  # AC4
     
     def get_color(self):
         colors = {
@@ -102,12 +143,12 @@ class ObservationSeverity(Enum):
     
     def get_action(self):
         actions = {
-            "BLOCKER": "Immediate - Stop testing until resolved",
-            "CRITICAL": "Urgent - Fix before next test cycle",
-            "MAJOR": "High - Fix in current sprint",
-            "NORMAL": "Medium - Fix in upcoming sprint",
-            "MINOR": "Low - Fix when time permits",
-            "TRIVIAL": "Informational - No action required"
+            "BLOCKER": "Immediate - Stop testing until resolved (AC1)",
+            "CRITICAL": "Urgent - Fix before next test cycle (AC1)",
+            "MAJOR": "High - Fix in current sprint (AC2)",
+            "NORMAL": "Medium - Fix in upcoming sprint (AC3)",
+            "MINOR": "Low - Fix when time permits (AC3)",
+            "TRIVIAL": "Informational - No action required (AC4)"
         }
         return actions.get(self.name, "Review as needed")
 

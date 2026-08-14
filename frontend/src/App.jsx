@@ -408,8 +408,8 @@ export default function App() {
         const err = await res.json();
         toast.error(err.error || 'Failed to start demo pipeline');
       } else {
-        setCurrentSystemName('Cyber Threat Detection');
-        addHistory('Cyber Threat Detection');
+        setCurrentSystemName('Indian Airlines Flight Delay & Congestion Predictor');
+        addHistory('Indian Airlines Flight Delay & Congestion Predictor');
 
         setData(null);
         setMetricsData(null);

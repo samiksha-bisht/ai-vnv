@@ -38,7 +38,7 @@ import warnings
 
 warnings.filterwarnings('ignore')
 
-__all__ = ['VnVRigorLevel', 'VnVRequirement', 'VnVActivity', 'VnVRigorAssessor']
+__all__ = ['Table3VnVRigorLevel', 'VnVRigorLevel', 'VnVRequirement', 'VnVActivity', 'VnVRigorAssessor']
 
 # Set style for better plots
 plt.style.use('seaborn-v0_8-darkgrid')
@@ -48,13 +48,36 @@ sns.set_palette("husl")
 # ENUMS AND DATA CLASSES
 # ============================================================================
 
+class Table3VnVRigorLevel(Enum):
+    """DRDO Table 3 - Suggested V&V levels"""
+    AIVV_C = "AIVV_C - Complete V&V (Mandatory for high criticality/impact)"
+    AIVV_E = "AIVV_E - Extensive V&V (Substantial testing and verification)"
+    AIVV_N = "AIVV_N - Normal V&V (Standard verification activities)"
+
+    @classmethod
+    def from_matrix(cls, cl: str, aicl: str = 'AICL_H'):
+        cl_norm = str(cl).upper().strip()
+        aicl_norm = str(aicl).upper().strip()
+        # Table 4 Joint Matrix
+        if cl_norm == 'CL1':
+            return cls.AIVV_C if aicl_norm in ['AICL_H', 'AICL_M'] else cls.AIVV_E
+        elif cl_norm == 'CL2':
+            return cls.AIVV_C if aicl_norm == 'AICL_H' else cls.AIVV_E
+        elif cl_norm == 'CL3':
+            return cls.AIVV_E if aicl_norm in ['AICL_H', 'AICL_M'] else cls.AIVV_N
+        elif cl_norm == 'CL4':
+            return cls.AIVV_E if aicl_norm == 'AICL_H' else cls.AIVV_N
+        elif cl_norm == 'CL5':
+            return cls.AIVV_N
+        return cls.AIVV_E
+
 class VnVRigorLevel(Enum):
-    """V&V Rigor levels R1-R5"""
-    R5_MAXIMUM = "R5 - Maximum Rigor"
-    R4_HIGH = "R4 - High Rigor"
-    R3_STANDARD = "R3 - Standard Rigor"
-    R2_BASIC = "R2 - Basic Rigor"
-    R1_MINIMAL = "R1 - Minimal Rigor"
+    """V&V Rigor levels R1-R5 (Aligned with Table 3 AIVV levels)"""
+    R5_MAXIMUM = "R5 - Maximum Rigor (AIVV_C)"
+    R4_HIGH = "R4 - High Rigor (AIVV_C/E)"
+    R3_STANDARD = "R3 - Standard Rigor (AIVV_E)"
+    R2_BASIC = "R2 - Basic Rigor (AIVV_N)"
+    R1_MINIMAL = "R1 - Minimal Rigor (AIVV_N)"
     
     def get_color(self):
         """Get color for visualization"""
@@ -361,13 +384,13 @@ class VnVRigorAssessor:
         print(f"[RIGOR LEVEL] {self.rigor_level.value}")
     
     def _criticality_to_score(self, level: str) -> float:
-        """Convert CL level to numeric score"""
+        """Convert CL level to numeric severity score per DRDO Table 1 (CL1 Catastrophic = 95, CL5 None = 20)"""
         mapping = {
-            'CL1': 20,
-            'CL2': 40,
-            'CL3': 60,
-            'CL4': 80,
-            'CL5': 95
+            'CL1': 95,  # Catastrophic
+            'CL2': 80,  # Critical
+            'CL3': 60,  # Moderate
+            'CL4': 40,  # Minor
+            'CL5': 20   # No Safety Effect
         }
         return mapping.get(level.upper(), 50)
     

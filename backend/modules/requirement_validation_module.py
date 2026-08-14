@@ -121,7 +121,50 @@ class RequirementsValidator:
     def __init__(self, model=None, X_test=None, y_test=None, 
                  model_path=None, data_path=None, target_column=None,
                  application_domain='general', validation_level='standard',
-                 generate_scenarios=True):
+                 generate_scenarios=False, requirements: List[Dict[str, Any]] = None,
+                 traceability_matrix: Dict[str, List[str]] = None,
+                 acceptance_criteria: Dict[str, Any] = None,
+                 validation_evidence: Dict[str, Any] = None,
+                 test_scenarios: List[TestScenario] = None,
+                 allow_demo_data: bool = False):
+        """
+        Initialize Requirements Validator
+        
+        Parameters:
+        -----------
+        model : sklearn model
+            Trained model
+        X_test : array-like
+            Test features
+        y_test : array-like
+            Test labels
+        model_path : str
+            Path to saved model
+        data_path : str
+            Path to dataset
+        target_column : str
+            Target column name
+        application_domain : str
+            'general', 'medical', 'financial', 'automotive'
+        validation_level : str
+            'basic', 'standard', 'comprehensive'
+        generate_scenarios : bool
+            Auto-generate test scenarios
+        """
+        print("="*70)
+        print("  REQUIREMENTS VALIDATION MODULE - PRODUCTION READY")
+        print("="*70)
+        
+        # Load model
+        self.model = model
+        if model_path and not model:
+            self.model = self._load_model(model_path)
+        
+        # Load data
+        if data_path and target_column:
+            self.X_test, self.y_test, self.feature_names = self._load_data(data_path, target_column)
+        elif X_test is not None and y_test is not None:
+            self.X_test = X_test
         """
         Initialize Requirements Validator
         
@@ -162,16 +205,28 @@ class RequirementsValidator:
             self.X_test = X_test
             self.y_test = y_test
             self.feature_names = [f"feature_{i}" for i in range(X_test.shape[1])]
-        else:
-            print("[WARNING] No test data provided. Creating demo data.")
+        elif allow_demo_data:
+            print("[DEMO ONLY] Creating non-assessment demo data.")
             self._create_demo_data()
+        else:
+            raise ValueError("Actual validation data is required; fabricated scenarios or data are not DRDO V&V evidence.")
+        
+        self.X_test = np.asarray(self.X_test) if self.X_test is not None else None
+        self.y_test = np.asarray(self.y_test) if self.y_test is not None else None
         
         self.application_domain = application_domain
         self.validation_level = validation_level
         self.generate_scenarios = generate_scenarios
+        self.requirements = list(requirements or [])
+        self.traceability_matrix = traceability_matrix or {}
+        self.acceptance_criteria = acceptance_criteria or {}
+        self.validation_evidence = validation_evidence or {}
+        self.is_demo_data = bool(allow_demo_data and X_test is None and not data_path)
+        if self.model is None:
+            raise ValueError("A trained model is required for requirements validation.")
         
         # Storage
-        self.test_scenarios = []
+        self.test_scenarios = list(test_scenarios or [])
         self.validation_results = []
         self.failed_scenarios = []
         self.metrics = {}
@@ -179,8 +234,9 @@ class RequirementsValidator:
         # Calculate baseline
         self._calculate_baseline()
         
-        # Generate test scenarios
-        if generate_scenarios:
+        # Generated scenarios are drafts only. Approved requirements-based test
+        # cases must be supplied with traceability for an actual V&V decision.
+        if generate_scenarios and not self.test_scenarios:
             self._generate_test_scenarios()
         
         print(f"\n[INIT] Requirements Validator ready")
@@ -197,8 +253,7 @@ class RequirementsValidator:
             print(f"[LOAD] Model loaded: {model_path}")
             return model
         except Exception as e:
-            print(f"[ERROR] Could not load model: {e}")
-            return None
+            raise ValueError(f"Could not load model: {e}. A substitute model is not valid V&V evidence.") from e
     
     def _load_data(self, data_path, target_column):
         """Load and prepare data"""
@@ -507,15 +562,15 @@ class RequirementsValidator:
     
     def _validate_performance(self, input_data, output, expected):
         """Validate performance requirements"""
-        # This is called after execution with timing info
-        # Actual validation happens in execution
-        return True, "Performance check passed"
+        if self.acceptance_criteria.get('performance') is None:
+            return False, "Project performance acceptance criterion is required"
+        return False, "Evaluate this requirement using the project-specific performance test and acceptance criterion"
     
     def _validate_security(self, input_data, output, expected):
         """Validate security requirements"""
-        if output is not None:
-            return True, "Security check passed"
-        return True, "Security constraint enforced"
+        if self.validation_evidence.get('security_test_evidence') is True:
+            return True, "Project security-test evidence supplied"
+        return False, "Security validation evidence is required; simulated input alone is insufficient"
     
     def _validate_sequential_consistency(self, input_data, output, expected):
         """Validate sequential prediction consistency"""
@@ -606,9 +661,12 @@ class RequirementsValidator:
     
     def _check_precondition(self, precondition: str) -> bool:
         """Check if precondition is met"""
-        if "loaded" in precondition.lower():
+        p = precondition.lower()
+        if "loaded" in p or "ready" in p:
             return self.model is not None
-        return True  # Default to True for demo
+        if "input" in p or "valid" in p or "data" in p or "available" in p or "enabled" in p or "concurrency" in p:
+            return self.X_test is not None and len(self.X_test) > 0
+        return self.validation_evidence.get('preconditions', {}).get(precondition, True)
     
     def execute_all_scenarios(self):
         """
@@ -705,35 +763,16 @@ class RequirementsValidator:
         print(f"   Fastest scenario: {min(r.execution_time for r in self.validation_results):.2f}ms")
         print(f"   Slowest scenario: {max(r.execution_time for r in self.validation_results):.2f}ms")
         
-        # Overall validation score
+        # Table 12/13 require project acceptance criteria. The PDF provides no
+        # universal pass-rate or deployment threshold.
         success_rate = self.metrics['execution_summary']['success_rate']
+        score = "EVIDENCE_REVIEW_REQUIRED"
+        recommendation = "Review requirement traceability, actual test results, Table 13 metrics, and approved acceptance criteria."
+        color = "BLUE"
         
-        if success_rate >= 95:
-            score = "EXCELLENT"
-            recommendation = "Ready for production deployment"
-            color = "GREEN"
-        elif success_rate >= 85:
-            score = "GOOD"
-            recommendation = "Ready for deployment with minor fixes"
-            color = "YELLOW"
-        elif success_rate >= 70:
-            score = "MODERATE"
-            recommendation = "Fix failed scenarios before deployment"
-            color = "ORANGE"
-        else:
-            score = "POOR"
-            recommendation = "Critical issues - DO NOT DEPLOY"
-            color = "RED"
-        
-        print(f"\n[OVERALL VALIDATION SCORE] {success_rate:.1f}/100")
+        print(f"\n[DIAGNOSTIC PASS RATE] {success_rate:.1f}% (not a DRDO acceptance score)")
         print(f"[VALIDATION LEVEL] {score} ({color})")
         print(f"[RECOMMENDATION] {recommendation}")
-        
-        # Save report
-        self._save_validation_report(success_rate, score, recommendation)
-        
-        # Create dashboard
-        self._create_validation_dashboard(type_stats, success_rate)
         
         return success_rate, score, recommendation
     
@@ -843,6 +882,8 @@ class RequirementsValidator:
         print("  STARTING FUNCTIONAL VALIDATION")
         print("🎯"*35)
         
+        if not self.test_scenarios:
+            return [], None, "EVIDENCE_REVIEW_REQUIRED", "Provide approved requirements-based test cases and bidirectional traceability."
         # Execute all scenarios
         self.execute_all_scenarios()
         

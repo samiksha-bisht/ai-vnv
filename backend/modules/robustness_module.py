@@ -626,6 +626,66 @@ class RobustnessValidator:
         
         self.results['adversarial']['black_box'] = {'success_rate': success_rate}
         return success_rate
+
+    # ========================================================================
+    # SENSITIVITY ANALYSIS (DRDO TABLE 19 ITEM 2)
+    # ========================================================================
+
+    def test_sensitivity_analysis(self):
+        """
+        DRDO Table 19 Item 2: Sensitivity Analysis
+        Evaluate the effect on model output with respect to changes in input features.
+        Record feature importance and sensitivity indices.
+        """
+        print("\n" + "="*70)
+        print("  TEST: DRDO TABLE 19 SENSITIVITY ANALYSIS")
+        print("="*70)
+        
+        sensitivity_results = []
+        n_features = self.X_test.shape[1]
+        baseline_preds = self.model.predict(self.X_test)
+        
+        # Calculate feature importance
+        importances = getattr(self.model, 'feature_importances_', None)
+        if importances is None and hasattr(self.model, 'coef_'):
+            importances = np.abs(self.model.coef_[0])
+        elif importances is None:
+            importances = np.ones(n_features) / n_features
+            
+        for i in range(n_features):
+            fname = self.feature_names[i] if i < len(self.feature_names) else f"feature_{i}"
+            # Perturb single feature by +/- 10% standard deviation
+            std_dev = np.std(self.X_test[:, i]) if np.std(self.X_test[:, i]) > 0 else 1.0
+            
+            X_pert_pos = self.X_test.copy()
+            X_pert_pos[:, i] += 0.1 * std_dev
+            preds_pos = self.model.predict(X_pert_pos)
+            
+            X_pert_neg = self.X_test.copy()
+            X_pert_neg[:, i] -= 0.1 * std_dev
+            preds_neg = self.model.predict(X_pert_neg)
+            
+            # Sensitivity index: proportion of prediction changes
+            delta_pos = np.mean(preds_pos != baseline_preds)
+            delta_neg = np.mean(preds_neg != baseline_preds)
+            sensitivity_index = float((delta_pos + delta_neg) / 2.0)
+            feat_imp = float(importances[i]) if i < len(importances) else 0.0
+            
+            sensitivity_results.append({
+                'feature': fname,
+                'importance': round(feat_imp, 4),
+                'sensitivity_index': round(sensitivity_index, 4),
+                'output_shift_pct': round(sensitivity_index * 100, 2)
+            })
+            
+        sensitivity_results.sort(key=lambda x: x['sensitivity_index'], reverse=True)
+        self.results['sensitivity_analysis'] = sensitivity_results
+        
+        print(f"[SENSITIVITY INDICES RECORDED] Evaluated {n_features} input features")
+        for sr in sensitivity_results[:5]:
+            print(f"   - {sr['feature']}: Sensitivity Index = {sr['sensitivity_index']:.4f}, Importance = {sr['importance']:.4f}")
+            
+        return sensitivity_results
     
     # ========================================================================
     # PERFORMANCE OPTIMIZATION METHODS
@@ -951,9 +1011,9 @@ class RobustnessValidator:
     
     def run_full_assessment(self):
         """Run complete robustness assessment suite"""
-        print("\n" + "🛡️"*35)
+        print("\n" + "="*70)
         print("  STARTING COMPREHENSIVE ROBUSTNESS ASSESSMENT")
-        print("🛡️"*35)
+        print("="*70)
         
         start_time = time.time()
         
@@ -968,6 +1028,9 @@ class RobustnessValidator:
         self.test_statistical_outliers()
         self.test_near_boundary_samples()
         
+        # Sensitivity Analysis (DRDO Table 19 Item 2)
+        self.test_sensitivity_analysis()
+        
         # Adversarial tests
         self.test_targeted_attack_simulation(n_attempts=30)
         self.test_black_box_attack_simulation(n_queries=100)
@@ -978,9 +1041,9 @@ class RobustnessValidator:
         elapsed_time = time.time() - start_time
         print(f"\n[COMPLETED] Assessment finished in {elapsed_time:.1f} seconds")
         
-        print("\n" + "🛡️"*35)
+        print("\n" + "="*70)
         print("  ROBUSTNESS ASSESSMENT COMPLETE")
-        print("🛡️"*35)
+        print("="*70)
         
         return self.results, score, level, self.anomalies, mitigations
 

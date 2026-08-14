@@ -1,84 +1,93 @@
 """
 ================================================================================
-AI MODULE CRITICALITY MODULE - PRODUCTION READY
+AI MODULE CRITICALITY MODULE - DRDO V&V GUIDELINES COMPLIANT
 ================================================================================
-Purpose: Determine the criticality of AI modules and classify impact levels
+Purpose: Determine the criticality of AI modules as per DRDO V&V Guidelines
+Reference: Revised_DRDO_V_V_Guidelines_for_AI_Software.docx - Table 2
 
-Classification Levels:
-- HIGH IMPACT: Module failure causes catastrophic consequences
-- MEDIUM IMPACT: Module failure causes significant disruption  
-- LOW IMPACT: Module failure causes minor inconvenience
+Table 2: Criticality of the AI Module
+- AICL_H (High): The AI module is in the critical/direct path affecting the outcome.
+                 Hence its functioning majorly effects the mission outcome.
+- AICL_M (Medium): The AI module might or might not be in the direct path affecting
+                   the outcome. However, it does not have major effect on the outcome.
+- AICL_L (Low): The AI module does not affect the mission output. Its presence might
+                only be contributing to better user experience.
 
-Assessment Dimensions:
-- Functional Criticality (What happens if this module fails?)
-- Data Criticality (What data does this module handle?)
-- User Impact (How many users are affected?)
-- Business Impact (What is the financial/reputational impact?)
-- Safety Impact (Could failure cause physical harm?)
-- Compliance Impact (Are there regulatory requirements?)
-
-Usage:
-    classifier = AIModuleCriticality(modules_config)
-    results = classifier.classify_all_modules()
+IMPORTANT: 
+1. Table 2 is QUALITATIVE - it requires human judgment to determine 
+   if a module is in the direct path affecting outcome.
+2. This module imports the SHARED enum from criticality_level_assessment_module
+3. For V&V Rigor (Table 3), combine AICL with System CL using VVRigorAssessor
+   from criticality_level_assessment_module
 ================================================================================
 """
 
-import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
-import seaborn as sns
 from datetime import datetime
 from typing import Dict, List, Tuple, Any, Optional
 from dataclasses import dataclass, field
-from enum import Enum
-from collections import defaultdict
-import json
 import warnings
+
+# Import SHARED enum from Module 1 - SINGLE SOURCE OF TRUTH
+from criticality_level_assessment_module import AIModuleCriticalityType
 
 warnings.filterwarnings('ignore')
 
-__all__ = ['CriticalityLevel', 'AIModule', 'CriticalityFactor', 'AIModuleCriticality']
-
-# Set style for better plots
-plt.style.use('seaborn-v0_8-darkgrid')
-sns.set_palette("husl")
 
 # ============================================================================
-# ENUMS AND DATA CLASSES
+# TABLE 2 - AI MODULE CRITICALITY (USES SHARED ENUM)
 # ============================================================================
 
-class CriticalityLevel(Enum):
-    """AI module criticality levels"""
-    HIGH = "High Impact"
-    MEDIUM = "Medium Impact"
-    LOW = "Low Impact"
+# Re-export the enum for convenience
+AIModuleCriticalityLevel = AIModuleCriticalityType
+
+# Also alias for backward compatibility
+AIModuleCriticality = AIModuleCriticalityType
+
+
+# ============================================================================
+# HUMAN INVOLVEMENT - AS PER DOCUMENT
+# ============================================================================
+
+def get_human_involvement(ai_module_cl: Optional[AIModuleCriticalityType], 
+                          system_cl: Optional[str] = None) -> str:
+    """
+    Get Human Involvement level based on DRDO guidelines.
     
-    def get_color(self):
-        """Get color for visualization"""
-        colors = {
-            "High Impact": "#DC143C",  # Crimson Red
-            "Medium Impact": "#FFA500",  # Orange
-            "Low Impact": "#90EE90"     # Light Green
-        }
-        return colors.get(self.value, "#808080")
+    From the document:
+    "Depending on the criticality classification of the AI module, three levels 
+    of Human Oversight can be decided. For High Risk and Medium Risk applications, 
+    either Human in the loop or Human over the loop is considered. However, 
+    Human out of the loop is generally considered for Low risk applications. 
+    (In defence or safety critical applications, Human in the Loop is generally used.)"
     
-    def get_priority(self):
-        """Get V&V priority"""
-        priorities = {
-            "High Impact": "P0 - Critical",
-            "Medium Impact": "P1 - High",
-            "Low Impact": "P2 - Normal"
-        }
-        return priorities.get(self.value, "P3 - Low")
+    This means:
+    - AICL_H (High Risk): HIL OR HOL (either is acceptable)
+    - AICL_M (Medium Risk): HIL OR HOL (either is acceptable)
+    - AICL_L (Low Risk): HOOL generally considered
+    - Defence/Safety Critical (CL1/CL2): HIL generally used
     
-    def get_testing_rigor(self):
-        """Get required testing rigor"""
-        rigor = {
-            "High Impact": "Comprehensive - Unit, Integration, System, Security, Performance",
-            "Medium Impact": "Standard - Unit, Integration, System",
-            "Low Impact": "Basic - Unit tests only"
-        }
-        return rigor.get(self.value, "Minimal testing")
+    The function below provides the RECOMMENDED/typical level, 
+    not a strict 1:1 mapping.
+    """
+    if ai_module_cl is None:
+        return "UNASSESSED - assign AICL_H, AICL_M, or AICL_L with Table 2 justification before selecting oversight"
+
+    # Defence/Safety critical: Generally HIL (CL1 or CL2)
+    if system_cl in ['CL1', 'CL2', 'CL1 - Unacceptable', 'CL2 - High Risk', 'Unacceptable', 'High Risk']:
+        return "HIL (Human-in-the-Loop) - Recommended for defence/safety-critical applications"
+    
+    # For High and Medium risk: Either HIL or HOL is acceptable
+    if ai_module_cl == AIModuleCriticalityType.AICL_H:
+        return "HIL or HOL - Human-in-the-Loop or Human-over-the-Loop (either is acceptable per guidelines)"
+    elif ai_module_cl == AIModuleCriticalityType.AICL_M:
+        return "HIL or HOL - Human-in-the-Loop or Human-over-the-Loop (either is acceptable per guidelines)"
+    else:  # AICL_L
+        return "HOOL - Human-out-of-the-Loop (generally considered for Low risk applications)"
+
+
+# ============================================================================
+# AI MODULE DATA STRUCTURE
+# ============================================================================
 
 @dataclass
 class AIModule:
@@ -86,162 +95,43 @@ class AIModule:
     id: str
     name: str
     description: str
-    module_type: str  # 'data_pipeline', 'feature_engineering', 'model_inference', 'post_processing', 'monitoring'
+    module_type: str  # User-provided description, not used for classification
     dependencies: List[str]
-    criticality_score: float = 0.0
-    criticality_level: CriticalityLevel = CriticalityLevel.LOW
-    assessment_details: Dict[str, Any] = field(default_factory=dict)
-    recommendations: List[str] = field(default_factory=list)
+    
+    # Table 2 Criticality - This is a JUDGMENT CALL by the user
+    # Uses the SHARED enum from Module 1
+    ai_module_criticality: Optional[AIModuleCriticalityType] = None
+    
+    # Assessment details - user-provided justification
+    assessment_justification: str = ""
+    assessed_by: str = ""
 
-@dataclass
-class CriticalityFactor:
-    """Criticality assessment factor"""
-    name: str
-    weight: float
-    score: float
-    justification: str
-    sub_factors: Dict[str, float] = field(default_factory=dict)
 
 # ============================================================================
-# ASSESSMENT FRAMEWORK
+# AI MODULE CRITICALITY CLASSIFIER - PURELY DOCUMENTATION
 # ============================================================================
 
-CRITICALITY_FACTORS = {
-    'functional_criticality': {
-        'name': 'Functional Criticality',
-        'weight': 0.20,
-        'description': 'Impact of module failure on core functionality',
-        'levels': {
-            1: 'Non-essential, nice-to-have feature',
-            2: 'Minor functionality degradation',
-            3: 'Moderate functionality loss',
-            4: 'Major functionality loss',
-            5: 'Complete system failure'
-        }
-    },
-    'data_criticality': {
-        'name': 'Data Criticality',
-        'weight': 0.15,
-        'description': 'Sensitivity and importance of data handled',
-        'levels': {
-            1: 'Public/non-sensitive data',
-            2: 'Internal business data',
-            3: 'Confidential business data',
-            4: 'PII or regulated data',
-            5: 'Critical/IP/classified data'
-        }
-    },
-    'user_impact': {
-        'name': 'User Impact',
-        'weight': 0.15,
-        'description': 'Number and type of users affected',
-        'levels': {
-            1: '< 100 internal users',
-            2: '100-1000 internal users',
-            3: '1000-10000 external users',
-            4: '10000-100000 external users',
-            5: '> 100000 users or mission-critical'
-        }
-    },
-    'business_impact': {
-        'name': 'Business Impact',
-        'weight': 0.15,
-        'description': 'Financial and reputational impact',
-        'levels': {
-            1: '< $10K loss, minimal reputation impact',
-            2: '$10K-$100K loss, local reputation impact',
-            3: '$100K-$1M loss, industry reputation impact',
-            4: '$1M-$10M loss, national reputation impact',
-            5: '> $10M loss, global reputation impact'
-        }
-    },
-    'safety_impact': {
-        'name': 'Safety Impact',
-        'weight': 0.20,
-        'description': 'Potential for physical harm',
-        'levels': {
-            1: 'No safety impact',
-            2: 'Minor discomfort possible',
-            3: 'Reversible injury possible',
-            4: 'Serious injury possible',
-            5: 'Death or permanent disability'
-        }
-    },
-    'compliance_impact': {
-        'name': 'Compliance Impact',
-        'weight': 0.15,
-        'description': 'Regulatory and compliance requirements',
-        'levels': {
-            1: 'No compliance requirements',
-            2: 'Basic record keeping',
-            3: 'Standard compliance (GDPR basic)',
-            4: 'Major compliance (HIPAA, SOC2)',
-            5: 'Critical compliance (FDA, PCI, ISO 26262)'
-        }
-    }
-}
-
-# ============================================================================
-# MODULE TYPE TEMPLATES
-# ============================================================================
-
-MODULE_TYPE_TEMPLATES = {
-    'data_pipeline': {
-        'name': 'Data Pipeline',
-        'description': 'Ingestion, validation, and preprocessing of data',
-        'typical_criticality': 'MEDIUM',
-        'key_risks': ['Data quality', 'Data completeness', 'Latency']
-    },
-    'feature_engineering': {
-        'name': 'Feature Engineering',
-        'description': 'Feature extraction, transformation, and selection',
-        'typical_criticality': 'MEDIUM',
-        'key_risks': ['Feature drift', 'Missing features', 'Scaling issues']
-    },
-    'model_inference': {
-        'name': 'Model Inference',
-        'description': 'Core AI model prediction engine',
-        'typical_criticality': 'HIGH',
-        'key_risks': ['Accuracy', 'Latency', 'Bias', 'Adversarial attacks']
-    },
-    'post_processing': {
-        'name': 'Post-Processing',
-        'description': 'Output validation, formatting, and filtering',
-        'typical_criticality': 'MEDIUM',
-        'key_risks': ['Output corruption', 'Validation bypass']
-    },
-    'monitoring': {
-        'name': 'Monitoring & Alerting',
-        'description': 'Performance tracking, drift detection, alerting',
-        'typical_criticality': 'MEDIUM',
-        'key_risks': ['Missed alerts', 'False positives', 'Downtime']
-    },
-    'orchestration': {
-        'name': 'Orchestration',
-        'description': 'Workflow coordination and pipeline management',
-        'typical_criticality': 'HIGH',
-        'key_risks': ['Workflow failures', 'Deadlocks', 'Resource exhaustion']
-    },
-    'api_gateway': {
-        'name': 'API Gateway',
-        'description': 'Request routing, authentication, rate limiting',
-        'typical_criticality': 'HIGH',
-        'key_risks': ['Downtime', 'Security breaches', 'Rate limit bypass']
-    }
-}
-
-# ============================================================================
-# AI MODULE CRITICALITY CLASSIFIER
-# ============================================================================
-
-class AIModuleCriticality:
+class AIModuleCriticalityClassifier:
     """
-    Comprehensive AI module criticality classification
+    DRDO-compliant AI module criticality classification.
+    Based on Table 2 of Revised_DRDO_V_V_Guidelines_for_AI_Software.docx
+    
+    IMPORTANT: Table 2 is QUALITATIVE. There is NO automated classification
+    logic in the document. The user must determine if a module is in the
+    direct path affecting outcome.
+    
+    This class provides:
+    1. Table 2 enum definitions with descriptions (imported from Module 1)
+    2. Data structures for storing module criticality assessments
+    3. Human involvement guidance
+    4. Report generation
+    
+    It does NOT provide automated classification because the document
+    does not specify any classification rules.
     """
     
     def __init__(self, modules: List[Dict] = None, 
-                 application_domain: str = 'general',
-                 assessment_depth: str = 'comprehensive'):
+                 application_domain: str = 'general'):
         """
         Initialize AI Module Criticality Classifier
         
@@ -249,82 +139,76 @@ class AIModuleCriticality:
         -----------
         modules : List[Dict]
             List of AI modules to classify
+            Each dict should include 'id', 'name', 'description', 
+            'module_type', 'dependencies', and optionally 'ai_module_criticality'
         application_domain : str
-            'general', 'medical', 'automotive', 'financial', 'aerospace'
-        assessment_depth : str
-            'quick', 'standard', 'comprehensive'
+            'defence', 'medical', 'automotive', 'aerospace', 'financial', 'general'
         """
         print("="*70)
-        print("  AI MODULE CRITICALITY MODULE - PRODUCTION READY")
+        print("  DRDO AI MODULE CRITICALITY CLASSIFIER")
+        print("  Based on Table 2 - Criticality of the AI Module")
         print("="*70)
+        print(f"\n[REFERENCE] Revised_DRDO_V_V_Guidelines_for_AI_Software.docx")
+        print(f"[TABLE] 2 - Criticality of the AI Module")
+        print(f"[NOTE] Uses SHARED enum from criticality_level_assessment_module")
         
         self.application_domain = application_domain
-        self.assessment_depth = assessment_depth
         
         # Initialize modules
         self.modules = self._initialize_modules(modules)
         
         # Assessment results
-        self.criticality_scores = {}
         self.high_impact_modules = []
         self.medium_impact_modules = []
         self.low_impact_modules = []
         
-        print(f"\n[INIT] AI Module Criticality Classifier ready")
+        print(f"\n[INIT] DRDO AI Module Criticality Classifier ready")
         print(f"[DOMAIN] {application_domain.upper()}")
-        print(f"[DEPTH] {assessment_depth}")
         print(f"[MODULES] {len(self.modules)} modules to assess")
+        print(f"\n[IMPORTANT] Table 2 is QUALITATIVE - no automated classification")
+        print("  The user must determine if each module is in the direct path")
+        print("  affecting the outcome based on the Table 2 criteria.")
     
     def _initialize_modules(self, modules):
         """Initialize modules from config or create defaults"""
         if modules:
             module_objects = []
             for mod in modules:
+                # Table 2 is qualitative. Missing evidence remains unassessed.
+                aicl_str = mod.get('ai_module_criticality')
+                aicl = AIModuleCriticalityType.from_string(aicl_str) if aicl_str else None
+                
                 module_objects.append(AIModule(
                     id=mod.get('id', f"MOD-{len(module_objects)+1:03d}"),
                     name=mod.get('name', 'Unnamed Module'),
                     description=mod.get('description', ''),
-                    module_type=mod.get('module_type', 'model_inference'),
-                    dependencies=mod.get('dependencies', [])
+                    module_type=mod.get('module_type', 'unknown'),
+                    dependencies=mod.get('dependencies', []),
+                    ai_module_criticality=aicl,
+                    assessment_justification=mod.get('justification', ''),
+                    assessed_by=mod.get('assessed_by', '')
                 ))
             return module_objects
         else:
-            # Create default modules based on domain
             return self._get_default_modules()
     
     def _get_default_modules(self):
-        """Get default modules based on application domain"""
+        """Return unassessed templates only; they are not Table 2 classifications."""
         default_modules = []
         
-        if self.application_domain == 'medical':
+        if self.application_domain == 'defence':
             default_modules = [
-                AIModule("MOD-001", "Patient Data Ingestion", "Medical data collection and validation", "data_pipeline", []),
-                AIModule("MOD-002", "Diagnosis Model", "Core diagnostic AI model", "model_inference", ["MOD-001"]),
-                AIModule("MOD-003", "Treatment Recommendation", "AI treatment suggestion engine", "model_inference", ["MOD-002"]),
-                AIModule("MOD-004", "Clinical Decision Support", "CDS output formatting", "post_processing", ["MOD-002", "MOD-003"]),
-                AIModule("MOD-005", "Patient Monitoring", "Real-time vital signs monitoring", "monitoring", ["MOD-002"]),
-                AIModule("MOD-006", "Alert System", "Critical alert generation", "api_gateway", ["MOD-005"]),
-            ]
-        elif self.application_domain == 'automotive':
-            default_modules = [
-                AIModule("MOD-001", "Sensor Fusion", "Camera, radar, LiDAR data fusion", "data_pipeline", []),
-                AIModule("MOD-002", "Object Detection", "Detect vehicles, pedestrians, obstacles", "model_inference", ["MOD-001"]),
-                AIModule("MOD-003", "Path Planning", "Navigation and trajectory planning", "model_inference", ["MOD-002"]),
-                AIModule("MOD-004", "Control System", "Vehicle control commands", "post_processing", ["MOD-003"]),
-                AIModule("MOD-005", "Safety Monitor", "Fail-safe monitoring", "monitoring", ["MOD-002", "MOD-003", "MOD-004"]),
-            ]
-        elif self.application_domain == 'financial':
-            default_modules = [
-                AIModule("MOD-001", "Transaction Ingestion", "Real-time transaction processing", "data_pipeline", []),
-                AIModule("MOD-002", "Fraud Detection", "Suspicious transaction detection", "model_inference", ["MOD-001"]),
-                AIModule("MOD-003", "Risk Scoring", "Customer risk assessment", "model_inference", ["MOD-002"]),
-                AIModule("MOD-004", "Alert Generation", "Fraud alerts and reporting", "post_processing", ["MOD-002", "MOD-003"]),
-                AIModule("MOD-005", "Compliance Monitor", "Regulatory compliance tracking", "monitoring", ["MOD-001", "MOD-002"]),
+                AIModule("MOD-001", "Surveillance Data Ingestion", "Sensor data collection", "data_pipeline", []),
+                AIModule("MOD-002", "Target Detection", "AI target identification", "model_inference", ["MOD-001"]),
+                AIModule("MOD-003", "Threat Assessment", "Threat level classification", "model_inference", ["MOD-002"]),
+                AIModule("MOD-004", "Weapon Control", "Weapon system control", "safety_critical", ["MOD-003"]),
+                AIModule("MOD-005", "Communication Relay", "Secure communication", "api_gateway", ["MOD-004"]),
+                AIModule("MOD-006", "System Health Monitor", "System diagnostics", "monitoring", ["MOD-001", "MOD-002"]),
             ]
         else:  # general
             default_modules = [
                 AIModule("MOD-001", "Data Ingestion", "Data collection and validation", "data_pipeline", []),
-                AIModule("MOD-002", "Feature Engineering", "Feature extraction and transformation", "feature_engineering", ["MOD-001"]),
+                AIModule("MOD-002", "Feature Engineering", "Feature extraction and selection", "feature_engineering", ["MOD-001"]),
                 AIModule("MOD-003", "Model Inference", "Core prediction engine", "model_inference", ["MOD-002"]),
                 AIModule("MOD-004", "Output Processing", "Result formatting and validation", "post_processing", ["MOD-003"]),
                 AIModule("MOD-005", "API Gateway", "Request handling and routing", "api_gateway", ["MOD-004"]),
@@ -334,502 +218,196 @@ class AIModuleCriticality:
         return default_modules
     
     # ========================================================================
-    # MODULE ASSESSMENT METHODS
+    # MANUAL ASSESSMENT - USER PROVIDES THE JUDGMENT
     # ========================================================================
     
-    def assess_functional_criticality(self, module: AIModule) -> Tuple[float, str]:
-        """Assess functional criticality of a module"""
-        base_score = 3  # Default moderate
-        
-        # Adjust based on module type
-        if module.module_type in ['model_inference', 'orchestration', 'api_gateway']:
-            base_score = 4
-        elif module.module_type in ['data_pipeline', 'feature_engineering', 'post_processing']:
-            base_score = 3
-        else:
-            base_score = 2
-        
-        # Adjust based on domain
-        if self.application_domain in ['medical', 'aerospace']:
-            base_score = min(5, base_score + 1)
-        elif self.application_domain == 'automotive':
-            if module.module_type == 'model_inference':
-                base_score = 5
-        
-        # Adjust based on dependencies (modules others depend on)
-        dependent_count = sum(1 for m in self.modules if module.id in m.dependencies)
-        if dependent_count > 3:
-            base_score = min(5, base_score + 1)
-        elif dependent_count > 1:
-            base_score = min(5, base_score + 0.5)
-        
-        justification = f"Module type '{module.module_type}' with {dependent_count} dependent modules"
-        return base_score, justification
-    
-    def assess_data_criticality(self, module: AIModule) -> Tuple[float, str]:
-        """Assess data criticality of a module"""
-        base_score = 2
-        
-        if module.module_type == 'data_pipeline':
-            base_score = 4
-            justification = "Handles raw data ingestion and validation"
-        elif module.module_type == 'model_inference':
-            base_score = 3
-            justification = "Processes features and produces predictions"
-        elif module.module_type == 'monitoring':
-            base_score = 3
-            justification = "Handles sensitive performance metrics"
-        else:
-            justification = "Standard data handling"
-        
-        # Domain adjustment
-        if self.application_domain == 'medical':
-            if 'patient' in module.name.lower() or 'diagnosis' in module.name.lower():
-                base_score = 5
-                justification = "Handles sensitive patient data (PII/PHI)"
-        elif self.application_domain == 'financial':
-            if 'transaction' in module.name.lower() or 'fraud' in module.name.lower():
-                base_score = 5
-                justification = "Handles financial transaction data"
-        
-        return base_score, justification
-    
-    def assess_user_impact(self, module: AIModule) -> Tuple[float, str]:
-        """Assess user impact of module failure"""
-        base_score = 3
-        
-        if module.module_type == 'api_gateway':
-            base_score = 5
-            justification = "Affects all users - entry point failure"
-        elif module.module_type == 'model_inference':
-            base_score = 4
-            justification = "Core functionality - affects most users"
-        elif module.module_type == 'monitoring':
-            base_score = 2
-            justification = "Indirect user impact"
-        else:
-            justification = "Standard user impact"
-        
-        # Dependency impact
-        dependent_count = sum(1 for m in self.modules if module.id in m.dependencies)
-        if dependent_count > 0:
-            base_score = min(5, base_score + 0.5)
-            justification += f", affects {dependent_count} downstream modules"
-        
-        return base_score, justification
-    
-    def assess_business_impact(self, module: AIModule) -> Tuple[float, str]:
-        """Assess business impact of module failure"""
-        base_score = 3
-        
-        if module.module_type == 'model_inference':
-            base_score = 4
-            justification = "Core business logic - significant financial impact"
-        elif module.module_type == 'api_gateway':
-            base_score = 4
-            justification = "Revenue-impacting - service availability"
-        elif module.module_type == 'monitoring':
-            base_score = 2
-            justification = "Indirect business impact"
-        else:
-            justification = "Standard business impact"
-        
-        # Domain adjustment
-        if self.application_domain == 'financial' and 'fraud' in module.name.lower():
-            base_score = 5
-            justification = "Critical for fraud prevention - high financial impact"
-        elif self.application_domain == 'medical' and 'diagnosis' in module.name.lower():
-            base_score = 5
-            justification = "Critical for patient care - high liability impact"
-        
-        return base_score, justification
-    
-    def assess_safety_impact(self, module: AIModule) -> Tuple[float, str]:
-        """Assess safety impact of module failure"""
-        base_score = 1
-        
-        if self.application_domain == 'medical':
-            if 'diagnosis' in module.name.lower() or 'treatment' in module.name.lower():
-                base_score = 5
-                justification = "Direct patient safety impact - potential harm"
-            elif 'monitoring' in module.name.lower():
-                base_score = 4
-                justification = "Critical patient monitoring - safety critical"
-            else:
-                base_score = 3
-                justification = "Indirect safety impact"
-        
-        elif self.application_domain == 'automotive':
-            if 'control' in module.name.lower() or 'planning' in module.name.lower():
-                base_score = 5
-                justification = "Direct vehicle control - safety critical"
-            elif 'detection' in module.name.lower():
-                base_score = 4
-                justification = "Object detection - safety relevant"
-            else:
-                base_score = 3
-                justification = "Indirect safety impact"
-        
-        elif self.application_domain == 'aerospace':
-            base_score = 5
-            justification = "Aviation safety critical"
-        
-        else:
-            justification = "No direct safety impact"
-            base_score = 1
-        
-        return base_score, justification
-    
-    def assess_compliance_impact(self, module: AIModule) -> Tuple[float, str]:
-        """Assess compliance impact of module failure"""
-        base_score = 2
-        
-        if self.application_domain == 'medical':
-            base_score = 5
-            justification = "FDA/HIPAA compliance critical"
-        elif self.application_domain == 'financial':
-            if 'compliance' in module.name.lower() or 'fraud' in module.name.lower():
-                base_score = 5
-                justification = "SOX/PCI compliance critical"
-            else:
-                base_score = 4
-                justification = "Financial regulations apply"
-        elif self.application_domain == 'automotive':
-            if 'safety' in module.name.lower():
-                base_score = 5
-                justification = "ISO 26262 compliance required"
-            else:
-                base_score = 3
-                justification = "Automotive standards apply"
-        else:
-            justification = "Standard compliance requirements"
-        
-        return base_score, justification
-    
-    # ========================================================================
-    # MODULE CLASSIFICATION
-    # ========================================================================
-    
-    def classify_module(self, module: AIModule) -> AIModule:
+    def assess_module(self, module_id: str, aicl: str, 
+                      justification: str) -> AIModule:
         """
-        Classify a single AI module
+        Manually assess a module's criticality.
+        
+        The user must determine the AICL based on Table 2 criteria:
+        - High (AICL_H): Module is in critical/direct path affecting outcome
+        - Medium (AICL_M): Module may or may not be in direct path, no major effect
+        - Low (AICL_L): Module does not affect mission output, only UX
+        
+        Parameters:
+        -----------
+        module_id : str
+            The module ID to assess
+        aicl : str
+            The criticality level to assign ('High', 'Medium', or 'Low')
+        justification : str
+            Why this level was chosen
         """
-        print(f"\n[ASSESSING] {module.id}: {module.name}")
+        # Find the module
+        module = next((m for m in self.modules if m.id == module_id), None)
+        if module is None:
+            raise ValueError(f"Module {module_id} not found")
         
-        assessment_details = {}
-        total_score = 0
-        total_weight = 0
+        # Convert string to enum (uses the shared enum)
+        aicl_enum = AIModuleCriticalityType.from_string(aicl)
         
-        # Assess each factor
-        factors = [
-            ('functional_criticality', self.assess_functional_criticality),
-            ('data_criticality', self.assess_data_criticality),
-            ('user_impact', self.assess_user_impact),
-            ('business_impact', self.assess_business_impact),
-            ('safety_impact', self.assess_safety_impact),
-            ('compliance_impact', self.assess_compliance_impact)
-        ]
+        # Assign the criticality
+        module.ai_module_criticality = aicl_enum
+        module.assessment_justification = justification
+        module.assessed_by = "User"
         
-        for factor_key, assessment_func in factors:
-            score, justification = assessment_func(module)
-            weight = CRITICALITY_FACTORS[factor_key]['weight']
-            weighted_score = score * weight
-            
-            assessment_details[factor_key] = {
-                'score': score,
-                'weight': weight,
-                'weighted': weighted_score,
-                'justification': justification
-            }
-            
-            total_score += weighted_score
-            total_weight += weight
-            
-            print(f"   {CRITICALITY_FACTORS[factor_key]['name']}: {score}/5 → {weighted_score:.2f}")
-        
-        # Normalize to 0-100 scale
-        normalized_score = (total_score / 5) * 100
-        
-        # Determine criticality level
-        if normalized_score >= 70:
-            level = CriticalityLevel.HIGH
-        elif normalized_score >= 40:
-            level = CriticalityLevel.MEDIUM
-        else:
-            level = CriticalityLevel.LOW
-        
-        module.criticality_score = normalized_score
-        module.criticality_level = level
-        module.assessment_details = assessment_details
-        
-        # Generate recommendations
-        module.recommendations = self._generate_module_recommendations(module, level)
-        
-        print(f"   → SCORE: {normalized_score:.1f}/100 → {level.value}")
+        print(f"\n[ASSESSED] {module_id}: {module.name}")
+        print(f"   AICL: {aicl_enum.value}")
+        print(f"   Description: {aicl_enum.get_description()}")
+        print(f"   Justification: {justification}")
         
         return module
     
-    def _generate_module_recommendations(self, module: AIModule, level: CriticalityLevel) -> List[str]:
-        """Generate recommendations based on criticality level"""
-        recommendations = []
-        
-        if level == CriticalityLevel.HIGH:
-            recommendations.extend([
-                f"Implement comprehensive testing for {module.name}",
-                "Establish 24/7 monitoring and alerting",
-                "Create fallback/redundancy mechanisms",
-                "Conduct regular security assessments",
-                "Document all failure scenarios and recovery procedures"
-            ])
-            
-            # Factor-specific recommendations
-            for factor_key, details in module.assessment_details.items():
-                if details['score'] >= 4:
-                    if factor_key == 'safety_impact':
-                        recommendations.append(f"CRITICAL: {details['justification']} - Implement safety mechanisms")
-                    elif factor_key == 'compliance_impact':
-                        recommendations.append(f"COMPLIANCE: {details['justification']} - Ensure regulatory compliance")
-            
-        elif level == CriticalityLevel.MEDIUM:
-            recommendations.extend([
-                f"Implement standard testing for {module.name}",
-                "Establish regular monitoring",
-                "Document recovery procedures",
-                "Conduct periodic security reviews"
-            ])
-        else:
-            recommendations.extend([
-                f"Implement basic unit tests for {module.name}",
-                "Document basic functionality",
-                "Monitor for major issues"
-            ])
-        
-        return recommendations
-    
-    # ========================================================================
-    # CLASSIFICATION ORCHESTRATION
-    # ========================================================================
-    
-    def classify_all_modules(self):
+    def assess_all_modules(self, assessments: Dict[str, Tuple[str, str]]) -> List[AIModule]:
         """
-        Classify all AI modules
+        Manually assess multiple modules at once.
+        
+        Parameters:
+        -----------
+        assessments : Dict[str, Tuple[str, str]]
+            Dictionary mapping module_id to (aicl, justification)
+            e.g., {'MOD-001': ('High', 'Module is in direct path')}
         """
-        print("\n" + "="*70)
-        print("  MODULE CRITICALITY CLASSIFICATION")
-        print("="*70)
+        for module_id, (aicl_str, justification) in assessments.items():
+            self.assess_module(module_id, aicl_str, justification)
         
-        classified_modules = []
-        
-        for module in self.modules:
-            classified_module = self.classify_module(module)
-            classified_modules.append(classified_module)
-            
-            # Track by level
-            if classified_module.criticality_level == CriticalityLevel.HIGH:
-                self.high_impact_modules.append(classified_module)
-            elif classified_module.criticality_level == CriticalityLevel.MEDIUM:
-                self.medium_impact_modules.append(classified_module)
-            else:
-                self.low_impact_modules.append(classified_module)
-        
-        self.modules = classified_modules
-        
-        # Print summary
-        self._print_classification_summary()
-        
+        self._update_lists()
         return self.modules
     
-    def _print_classification_summary(self):
-        """Print classification summary"""
-        print("\n" + "="*70)
-        print("  CLASSIFICATION SUMMARY")
-        print("="*70)
-        
-        print(f"\n[HIGH IMPACT MODULES] ({len(self.high_impact_modules)})")
-        for module in self.high_impact_modules:
-            print(f"   🔴 {module.id}: {module.name} - Score: {module.criticality_score:.1f}")
-            for rec in module.recommendations[:2]:
-                print(f"      → {rec}")
-        
-        print(f"\n[MEDIUM IMPACT MODULES] ({len(self.medium_impact_modules)})")
-        for module in self.medium_impact_modules:
-            print(f"   🟠 {module.id}: {module.name} - Score: {module.criticality_score:.1f}")
-        
-        print(f"\n[LOW IMPACT MODULES] ({len(self.low_impact_modules)})")
-        for module in self.low_impact_modules:
-            print(f"   🟢 {module.id}: {module.name} - Score: {module.criticality_score:.1f}")
+    def _update_lists(self):
+        """Update the impact lists based on assessments"""
+        self.high_impact_modules = [m for m in self.modules if m.ai_module_criticality == AIModuleCriticalityType.AICL_H]
+        self.medium_impact_modules = [m for m in self.modules if m.ai_module_criticality == AIModuleCriticalityType.AICL_M]
+        self.low_impact_modules = [m for m in self.modules if m.ai_module_criticality == AIModuleCriticalityType.AICL_L]
     
     # ========================================================================
     # REPORT GENERATION
     # ========================================================================
     
-    def generate_criticality_report(self):
+    def generate_report(self, system_cl: Optional[str] = None) -> Dict[str, Any]:
         """
-        Generate comprehensive criticality report
+        Generate DRDO-compliant report
+        
+        Parameters:
+        -----------
+        system_cl : str, optional
+            System criticality (CL1-CL5) for human involvement calculation
         """
         print("\n" + "="*70)
-        print("  AI MODULE CRITICALITY REPORT")
+        print("  DRDO AI MODULE CRITICALITY REPORT")
+        print("  Reference: Revised_DRDO_V_V_Guidelines_for_AI_Software.docx")
+        print("  Table 2 - Criticality of the AI Module")
         print("="*70)
         
-        # Overall statistics
-        total_modules = len(self.modules)
-        high_count = len(self.high_impact_modules)
-        medium_count = len(self.medium_impact_modules)
-        low_count = len(self.low_impact_modules)
+        self._update_lists()
         
-        print(f"\n[OVERALL STATISTICS]")
-        print(f"   Total modules assessed: {total_modules}")
-        print(f"   High impact: {high_count} ({high_count/total_modules*100:.1f}%)")
-        print(f"   Medium impact: {medium_count} ({medium_count/total_modules*100:.1f}%)")
-        print(f"   Low impact: {low_count} ({low_count/total_modules*100:.1f}%)")
+        print(f"\n[TABLE 2 - AI MODULE CRITICALITY]")
+        print(f"   AICL_H (High - Direct Path): {len(self.high_impact_modules)} modules")
+        for m in self.high_impact_modules:
+            print(f"      🔴 {m.id}: {m.name}")
+            print(f"         Justification: {m.assessment_justification or 'Not provided'}")
         
-        # V&V resource allocation recommendation
-        print(f"\n[V&V RESOURCE ALLOCATION]")
-        print(f"   High impact modules: 50% of V&V budget")
-        print(f"   Medium impact modules: 35% of V&V budget")
-        print(f"   Low impact modules: 15% of V&V budget")
+        print(f"\n   AICL_M (Medium - Indirect Path): {len(self.medium_impact_modules)} modules")
+        for m in self.medium_impact_modules:
+            print(f"      🟠 {m.id}: {m.name}")
+            print(f"         Justification: {m.assessment_justification or 'Not provided'}")
         
-        # Testing strategy recommendation
-        print(f"\n[TESTING STRATEGY]")
-        for module in self.high_impact_modules[:3]:
-            print(f"   🔴 {module.name}: {module.criticality_level.get_testing_rigor()}")
+        print(f"\n   AICL_L (Low - Non-Path): {len(self.low_impact_modules)} modules")
+        for m in self.low_impact_modules:
+            print(f"      🟢 {m.id}: {m.name}")
+            print(f"         Justification: {m.assessment_justification or 'Not provided'}")
         
-        # Deployment recommendation
-        high_risk_modules = [m for m in self.high_impact_modules if m.criticality_score > 85]
-        if high_risk_modules:
-            print(f"\n[DEPLOYMENT RECOMMENDATION]")
-            print(f"   ⚠️ CRITICAL: {len(high_risk_modules)} modules require immediate V&V attention")
-            for module in high_risk_modules:
-                print(f"      - {module.name} (Score: {module.criticality_score:.1f})")
+        unassessed = [m for m in self.modules if m.ai_module_criticality is None]
+        print(f"\n[TOTAL] {len(self.modules) - len(unassessed)} assessed / {len(self.modules)} modules")
+        if unassessed:
+            print(f"[ACTION REQUIRED] {len(unassessed)} module(s) have no Table 2 classification or justification")
         
-        # Save report
-        self._save_report()
+        print(f"\n[HUMAN INVOLVEMENT]")
+        for module in self.modules:
+            human = get_human_involvement(module.ai_module_criticality, system_cl)
+            print(f"   {module.id}: {human}")
         
-        # Create dashboard
-        self._create_dashboard()
+        print(f"\n[NEXT STEP - TABLE 3 MAPPING]")
+        print("   Combine each module's AICL with System CL using VVRigorAssessor:")
+        print("   from criticality_level_assessment_module import VVRigorAssessor")
+        print("   vv_assessor = VVRigorAssessor(system_cl='CL2', ai_module_cl='AICL_H')")
+        print("   vv_rigor = vv_assessor.assess()  # Returns AIVV_C for CL2 + AICL_H")
         
-        return self.modules
+        return {
+            'total_modules': len(self.modules),
+            'high_impact': len(self.high_impact_modules),
+            'medium_impact': len(self.medium_impact_modules),
+            'low_impact': len(self.low_impact_modules),
+            'unassessed': len(unassessed),
+            'assessment_complete': not unassessed,
+        }
     
-    def _save_report(self):
-        """Save criticality report to file"""
+    def _save_report(self, system_cl: Optional[str] = None):
+        """Save DRDO Table 2 report"""
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         filename = f"ai_module_criticality_report_{timestamp}.txt"
         
         with open(filename, 'w', encoding='utf-8') as f:
             f.write("="*70 + "\n")
-            f.write("AI MODULE CRITICALITY REPORT\n")
+            f.write("DRDO AI MODULE CRITICALITY REPORT\n")
+            f.write("Based on Table 2 - Criticality of the AI Module\n")
+            f.write("Reference: Revised_DRDO_V_V_Guidelines_for_AI_Software.docx\n")
             f.write(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
             f.write(f"Application Domain: {self.application_domain}\n")
+            if system_cl:
+                f.write(f"System CL: {system_cl}\n")
             f.write("="*70 + "\n\n")
+            
+            f.write("TABLE 2 - AI MODULE CRITICALITY:\n")
+            f.write("  High (AICL_H): Module is in critical/direct path affecting outcome\n")
+            f.write("  Medium (AICL_M): Module may or may not be in direct path, no major effect\n")
+            f.write("  Low (AICL_L): Module does not affect mission output, only UX\n\n")
             
             f.write("MODULE CLASSIFICATION:\n")
             for module in self.modules:
-                f.write(f"\n  [{module.criticality_level.value}] {module.id}: {module.name}\n")
-                f.write(f"    Score: {module.criticality_score:.1f}/100\n")
+                aicl = module.ai_module_criticality
+                f.write(f"\n  [{aicl.value if aicl else 'UNASSESSED'}] {module.id}: {module.name}\n")
                 f.write(f"    Type: {module.module_type}\n")
+                f.write(f"    Description: {aicl.get_description() if aicl else 'Table 2 assessment and justification required'}\n")
+                f.write(f"    Justification: {module.assessment_justification or 'Not provided'}\n")
+                f.write(f"    Assessed By: {module.assessed_by or 'Unknown'}\n")
                 f.write(f"    Dependencies: {', '.join(module.dependencies) if module.dependencies else 'None'}\n")
-                
-                f.write("\n    Factor Breakdown:\n")
-                for factor_key, details in module.assessment_details.items():
-                    f.write(f"      {CRITICALITY_FACTORS[factor_key]['name']}: {details['score']}/5\n")
-                    f.write(f"        → {details['justification']}\n")
-                
-                f.write("\n    Recommendations:\n")
-                for rec in module.recommendations[:3]:
-                    f.write(f"      • {rec}\n")
+            
+            f.write("\n" + "="*70 + "\n")
+            f.write("HUMAN INVOLVEMENT (per guidelines):\n")
+            for module in self.modules:
+                human = get_human_involvement(module.ai_module_criticality, system_cl)
+                f.write(f"  {module.id}: {human}\n")
+            
+            f.write("\nNEXT STEP - TABLE 3 MAPPING:\n")
+            f.write("  Combine AICL with System CL using VVRigorAssessor\n")
+            f.write("  from criticality_level_assessment_module import VVRigorAssessor\n")
         
         print(f"\n[SAVED] Report: '{filename}'")
     
-    def _create_dashboard(self):
-        """Create criticality dashboard visualization"""
-        try:
-            fig, axes = plt.subplots(2, 2, figsize=(14, 10))
-            
-            # 1. Criticality distribution pie chart
-            ax = axes[0, 0]
-            counts = [len(self.high_impact_modules), len(self.medium_impact_modules), len(self.low_impact_modules)]
-            labels = ['High Impact', 'Medium Impact', 'Low Impact']
-            colors = ['#DC143C', '#FFA500', '#90EE90']
-            ax.pie(counts, labels=labels, autopct='%1.0f%%', colors=colors, explode=(0.05, 0, 0))
-            ax.set_title('Module Criticality Distribution')
-            
-            # 2. Module scores bar chart
-            ax = axes[0, 1]
-            module_names = [m.name[:15] for m in self.modules]
-            scores = [m.criticality_score for m in self.modules]
-            colors = ['red' if s >= 70 else 'orange' if s >= 40 else 'green' for s in scores]
-            bars = ax.barh(module_names, scores, color=colors)
-            ax.set_xlabel('Criticality Score')
-            ax.set_title('Module Criticality Scores')
-            ax.set_xlim(0, 100)
-            for bar, score in zip(bars, scores):
-                ax.text(bar.get_width() + 1, bar.get_y() + bar.get_height()/2,
-                       f'{score:.0f}', va='center')
-            
-            # 3. Factor importance heatmap for high-impact modules
-            ax = axes[1, 0]
-            if self.high_impact_modules:
-                high_modules = self.high_impact_modules[:5]
-                factor_names = [CRITICALITY_FACTORS[f]['name'][:12] for f in CRITICALITY_FACTORS.keys()]
-                scores_matrix = []
-                
-                for module in high_modules:
-                    module_scores = [module.assessment_details[f]['score'] for f in CRITICALITY_FACTORS.keys()]
-                    scores_matrix.append(module_scores)
-                
-                im = ax.imshow(scores_matrix, cmap='RdYlGn_r', aspect='auto', vmin=1, vmax=5)
-                ax.set_xticks(range(len(factor_names)))
-                ax.set_yticks(range(len(high_modules)))
-                ax.set_xticklabels(factor_names, rotation=45, ha='right')
-                ax.set_yticklabels([m.name[:12] for m in high_modules])
-                ax.set_title('Factor Scores - High Impact Modules')
-                plt.colorbar(im, ax=ax, label='Score (1-5)')
-            
-            # 4. Criticality gauge
-            ax = axes[1, 1]
-            avg_score = np.mean([m.criticality_score for m in self.modules]) if self.modules else 0
-            
-            gauge_colors = ['#DC143C', '#FF6B6B', '#FFA500', '#FFD700', '#90EE90']
-            gauge_bands = [80, 60, 40, 20, 0]
-            gauge_labels = ['Critical', 'High', 'Medium', 'Low', 'Minimal']
-            
-            for i, (band, color, label) in enumerate(zip(gauge_bands, gauge_colors, gauge_labels)):
-                if avg_score >= band:
-                    ax.barh(0, band if i == 0 else gauge_bands[i-1] - band, 
-                           left=band if i > 0 else 0, color=color, height=0.5)
-                    ax.text(band/2 if i == 0 else band + (gauge_bands[i-1] - band)/2, 
-                           0.3, label, ha='center', va='center', fontsize=9)
-                    break
-            
-            ax.barh(0, avg_score, color='darkblue', height=0.3, alpha=0.7,
-                   label=f'Avg Score: {avg_score:.1f}')
-            ax.set_xlim(0, 100)
-            ax.set_yticks([])
-            ax.set_xlabel('Criticality Score')
-            ax.set_title('Overall Module Criticality')
-            ax.legend(loc='lower right')
-            
-            plt.tight_layout()
-            plt.savefig(f'ai_module_criticality_dashboard.png', dpi=150, bbox_inches='tight')
-            print("[PLOT] Dashboard saved: 'ai_module_criticality_dashboard.png'")
-            plt.close()
-            
-        except Exception as e:
-            print(f"[WARNING] Dashboard creation failed: {e}")
-    
-    def run_classification(self):
+    def run_classification(self, system_cl: Optional[str] = None):
         """
-        Run complete AI module criticality classification
+        Run the classification - currently just generates report.
+        The user must manually assess each module.
+        
+        Parameters:
+        -----------
+        system_cl : str, optional
+            System criticality (CL1-CL5) for human involvement calculation
         """
         print("\n" + "🎯"*35)
-        print("  STARTING AI MODULE CRITICALITY CLASSIFICATION")
+        print("  DRDO AI MODULE CRITICALITY CLASSIFICATION")
+        print("  Based on Table 2 - Criticality of the AI Module")
         print("🎯"*35)
         
-        # Classify all modules
-        self.classify_all_modules()
+        print("\n[NOTE] Table 2 is QUALITATIVE - no automated classification.")
+        print("  Use assess_module() or assess_all_modules() to assign AICL values.")
+        print("  Each module must be assessed based on whether it is in the")
+        print("  direct path affecting the outcome.")
         
-        # Generate report
-        self.generate_criticality_report()
+        self.generate_report(system_cl)
         
         print("\n" + "🎯"*35)
         print("  CLASSIFICATION COMPLETE")
@@ -839,78 +417,58 @@ class AIModuleCriticality:
 
 
 # ============================================================================
-# QUICK START EXAMPLES
+# EXAMPLE: MANUAL ASSESSMENT
 # ============================================================================
 
-def medical_domain_example():
-    """Medical domain example"""
+def manual_assessment_example():
+    """Example of manually assessing modules using Table 2 criteria"""
     print("\n" + "="*70)
-    print("  MEDICAL DOMAIN EXAMPLE")
+    print("  MANUAL ASSESSMENT EXAMPLE")
+    print("  Using Table 2 criteria to assess modules")
     print("="*70)
     
-    classifier = AIModuleCriticality(
-        application_domain='medical',
-        assessment_depth='comprehensive'
-    )
+    # Create classifier with default modules
+    classifier = AIModuleCriticalityClassifier(application_domain='defence')
     
-    modules, high, medium, low = classifier.run_classification()
+    # Manually assess each module based on Table 2 criteria
+    assessments = {
+        'MOD-001': ('Medium', 'Data ingestion - may or may not be in direct path, no major effect on outcome'),
+        'MOD-002': ('High', 'Target detection is in the critical/direct path affecting outcome'),
+        'MOD-003': ('High', 'Threat assessment is in the critical/direct path affecting outcome'),
+        'MOD-004': ('High', 'Weapon control is in the critical/direct path affecting outcome'),
+        'MOD-005': ('Low', 'Communication relay does not affect mission output, only user experience'),
+        'MOD-006': ('Low', 'System health monitor does not affect mission output, only user experience'),
+    }
     
-    return classifier
-
-
-def automotive_domain_example():
-    """Automotive domain example"""
+    classifier.assess_all_modules(assessments)
+    
+    # Generate report with system CL for human involvement
+    classifier.generate_report(system_cl="CL2")
+    
+    # Demonstrate Table 3 combination
     print("\n" + "="*70)
-    print("  AUTOMOTIVE DOMAIN EXAMPLE")
+    print("  TABLE 3 DEMONSTRATION")
+    print("  Combining AICL with System CL")
     print("="*70)
     
-    classifier = AIModuleCriticality(
-        application_domain='automotive',
-        assessment_depth='comprehensive'
-    )
-    
-    modules, high, medium, low = classifier.run_classification()
-    
-    return classifier
-
-
-def custom_modules_example():
-    """Custom modules example"""
-    print("\n" + "="*70)
-    print("  CUSTOM MODULES EXAMPLE")
-    print("="*70)
-    
-    custom_modules = [
-        {
-            'id': 'CUST-001',
-            'name': 'Recommendation Engine',
-            'description': 'Product recommendation system',
-            'module_type': 'model_inference',
-            'dependencies': []
-        },
-        {
-            'id': 'CUST-002',
-            'name': 'User Profile Service',
-            'description': 'User data management',
-            'module_type': 'data_pipeline',
-            'dependencies': []
-        },
-        {
-            'id': 'CUST-003',
-            'name': 'Analytics Dashboard',
-            'description': 'Business intelligence dashboard',
-            'module_type': 'monitoring',
-            'dependencies': ['CUST-001', 'CUST-002']
-        }
-    ]
-    
-    classifier = AIModuleCriticality(
-        modules=custom_modules,
-        application_domain='general',
-        assessment_depth='standard'
-    )
-    
-    modules, high, medium, low = classifier.run_classification()
+    try:
+        from criticality_level_assessment_module import VVRigorAssessor
+        
+        print("\n[EXAMPLE] System CL: CL2 (from Table 1 assessment)")
+        print("   Module: MOD-002 (Target Detection) → AICL_H")
+        print("   → Table 3 Mapping: CL2 + AICL_H → AIVV_C (Complete)")
+        
+        vv_assessor = VVRigorAssessor(system_cl="CL2", ai_module_cl="AICL_H")
+        vv_rigor = vv_assessor.assess()
+        
+        print(f"\n   V&V Rigor: {vv_rigor.value}")
+        print(f"   Description: {vv_rigor.get_description()}")
+        print(f"   Human Involvement: {vv_assessor.get_human_involvement()}")
+        
+    except ImportError as e:
+        print(f"\n[NOTE] criticality_level_assessment_module not found: {e}")
+        print("  To demonstrate Table 3, ensure the module exists:")
+        print("  from criticality_level_assessment_module import VVRigorAssessor")
     
     return classifier
 
@@ -922,57 +480,68 @@ def custom_modules_example():
 if __name__ == "__main__":
     print("""
 ╔═══════════════════════════════════════════════════════════════════════╗
-║                 AI MODULE CRITICALITY MODULE                          ║
+║              DRDO AI MODULE CRITICALITY CLASSIFIER                    ║
+║  Based on Table 2 - Criticality of the AI Module                      ║
 ║                                                                        ║
-║  Classifies AI modules into impact levels:                            ║
-║  🔴 HIGH IMPACT - Critical, requires comprehensive V&V               ║
-║  🟠 MEDIUM IMPACT - Important, requires standard V&V                  ║
-║  🟢 LOW IMPACT - Minor, requires basic testing                        ║
+║  IMPORTANT: Table 2 is QUALITATIVE                                    ║
+║  There is NO automated classification in the document.                ║
+║  The user must determine:                                             ║
+║  🔴 AICL_H - Module is in direct path affecting outcome              ║
+║  🟠 AICL_M - Module may or may not be in direct path                ║
+║  🟢 AICL_L - Module does not affect mission output                   ║
 ║                                                                        ║
-║  Assessment Factors:                                                  ║
-║  ✓ Functional Criticality  ✓ Data Criticality                        ║
-║  ✓ User Impact             ✓ Business Impact                         ║
-║  ✓ Safety Impact           ✓ Compliance Impact                       ║
+║  For V&V Rigor (Table 3), combine AICL with System CL                ║
+║  using VVRigorAssessor from criticality_level_assessment_module.py   ║
 ╚═══════════════════════════════════════════════════════════════════════╝
     """)
     
-    # Run examples
-    medical_domain_example()
-    print("\n" + "-"*70 + "\n")
-    automotive_domain_example()
-    print("\n" + "-"*70 + "\n")
-    custom_modules_example()
+    # Run example
+    manual_assessment_example()
     
     print("\n" + "="*70)
-    print("  PRODUCTION USAGE GUIDE")
+    print("  USAGE GUIDE")
+    print("  Reference: Revised_DRDO_V_V_Guidelines_for_AI_Software.docx")
     print("="*70)
     print("""
-    1. Basic classification:
-       from ai_module_criticality import AIModuleCriticality
+    1. Assess AI Module Criticality (Table 2):
+       from ai_module_criticality import AIModuleCriticalityClassifier
        
-       classifier = AIModuleCriticality(
-           application_domain='medical',  # or 'automotive', 'financial', 'aerospace'
-           assessment_depth='comprehensive'
-       )
+       # Create classifier with your modules
+       classifier = AIModuleCriticalityClassifier(application_domain='defence')
        
-       modules, high, medium, low = classifier.run_classification()
-    
-    2. Custom modules:
-       modules = [
-           {'id': 'MOD-001', 'name': 'Fraud Detection', 'module_type': 'model_inference'},
-           {'id': 'MOD-002', 'name': 'Data Pipeline', 'module_type': 'data_pipeline'},
-       ]
+       # Manually assess each module using Table 2 criteria
+       assessments = {
+           'MOD-001': ('Medium', 'Data ingestion - no major effect on outcome'),
+           'MOD-002': ('High', 'Module is in direct path affecting outcome'),
+           'MOD-003': ('Low', 'Module does not affect mission output'),
+       }
        
-       classifier = AIModuleCriticality(modules=modules, application_domain='financial')
+       classifier.assess_all_modules(assessments)
+       classifier.generate_report(system_cl="CL2")
     
-    3. V&V planning:
-       for module in high:
-           print(f"High priority: {module.name}")
-           print(f"  Testing: {module.criticality_level.get_testing_rigor()}")
+    2. Combine with System CL for Table 3 (V&V Rigor):
+       from criticality_level_assessment_module import VVRigorAssessor
+       
+       # System CL from Table 1 assessment
+       # AICL from Table 2 assessment (above)
+       vv_assessor = VVRigorAssessor(system_cl="CL2", ai_module_cl="AICL_H")
+       vv_rigor = vv_assessor.assess()
+       
+       print(f"V&V Rigor: {vv_rigor.value}")  # AIVV_C for CL2 + AICL_H
     
-    4. Review outputs:
-       - ai_module_criticality_report_*.txt - Detailed report
-       - ai_module_criticality_dashboard.png - Visual dashboard
+    3. Table 3 Quick Reference:
+       CL1 + Any AICL → AIVV_C
+       CL2 + AICL_H   → AIVV_C
+       CL2 + AICL_M/L → AIVV_E
+       CL3 + AICL_H/M → AIVV_E
+       CL3 + AICL_L   → AIVV_N
+       CL4 + AICL_H   → AIVV_E
+       CL4 + AICL_M/L → AIVV_N
+       CL5 + AICL_H   → AIVV_E
+       CL5 + AICL_M/L → AIVV_N
+    
+    4. Human Involvement (per guidelines):
+       High/Medium Risk: HIL or HOL (either is acceptable)
+       Low Risk: HOOL (generally considered)
+       Defence/Safety Critical (CL1/CL2): HIL (generally used)
     """)
-    
-    print("\n[SUCCESS] AI Module Criticality Module ready for production use!")
