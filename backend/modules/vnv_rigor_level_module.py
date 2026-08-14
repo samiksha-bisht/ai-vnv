@@ -58,9 +58,9 @@ class Table3VnVRigorLevel(Enum):
     def from_matrix(cls, cl: str, aicl: str = 'AICL_H'):
         cl_norm = str(cl).upper().strip()
         aicl_norm = str(aicl).upper().strip()
-        # Table 4 Joint Matrix
+        # Table 3 Suggested V&V Levels (DRDO Guidelines)
         if cl_norm == 'CL1':
-            return cls.AIVV_C if aicl_norm in ['AICL_H', 'AICL_M'] else cls.AIVV_E
+            return cls.AIVV_C
         elif cl_norm == 'CL2':
             return cls.AIVV_C if aicl_norm == 'AICL_H' else cls.AIVV_E
         elif cl_norm == 'CL3':
@@ -68,7 +68,7 @@ class Table3VnVRigorLevel(Enum):
         elif cl_norm == 'CL4':
             return cls.AIVV_E if aicl_norm == 'AICL_H' else cls.AIVV_N
         elif cl_norm == 'CL5':
-            return cls.AIVV_N
+            return cls.AIVV_E if aicl_norm == 'AICL_H' else cls.AIVV_N
         return cls.AIVV_E
 
 class VnVRigorLevel(Enum):

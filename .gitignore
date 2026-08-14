@@ -10,8 +10,14 @@ frontend/dist/
 
 # Generated V&V artifacts (regenerated at runtime by the pipeline)
 *.txt
+!requirements.txt
+!backend/requirements.txt
+!**/requirements.txt
 *.png
 *.csv
+!data/airline_test_data.csv
+!data/cyber_test_data.csv
+!data/loan_test_data.csv
 backend/modules/*.txt
 backend/modules/*.png
 backend/modules/*.csv
