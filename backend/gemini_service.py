@@ -66,50 +66,60 @@ def _compact_results(summary_json: dict) -> dict:
 # ─────────────────────────────────────────────────────────────────────────────
 
 SUMMARY_SCHEMA_HINT = """
-Return ONLY a single JSON object (no markdown fences) with this exact shape:
+Return ONLY a single JSON object (no markdown fences, no formatting outside the JSON) with this exact schema:
 {
-  "headline": "one short sentence verdict",
+  "headline": "one clear, concise sentence summarizing the deployment verdict and main takeaway",
   "verdict": "READY" | "READY_WITH_MONITORING" | "NEEDS_IMPROVEMENT" | "NOT_READY",
   "tone": "positive" | "warning" | "critical",
-  "narrative": "2-4 paragraph markdown analysis of the overall V&V outcome",
   "highlights": [
-     { "label": "short metric name", "value": "short value", "tone": "positive|warning|critical|neutral" }
+    { "label": "Overall V&V Score", "value": "e.g. 82.0%", "tone": "positive|warning|critical" },
+    { "label": "Modules Passed", "value": "e.g. 15 / 17", "tone": "positive|warning" },
+    { "label": "Critical Anomalies", "value": "e.g. 8 Flagged", "tone": "warning|critical" },
+    { "label": "Criticality & Rigor", "value": "e.g. CL2 / AIVV_N", "tone": "neutral" }
   ],
-  "strengths": ["short bullet", ...],
-  "concerns": ["short bullet", ...],
-  "next_steps": ["short actionable bullet", ...],
-  "charts": [
-     {
-       "type": "bar" | "radar",
-       "title": "chart title",
-       "data": [ { "name": "label", "value": number }, ... ]
-     }
-  ]
+  "narrative": "## Assessment Overview\\n2-3 sentence executive assessment summarizing the model's core fitness, domain context, and overall DRDO compliance readiness.\\n\\n## Risk Profile & Autonomy\\n2-3 sentence breakdown of the primary risk drivers, safety considerations, and oversight level.",
+  "strengths": [
+    "short bullet citing high-scoring module and verified capability",
+    "short bullet citing high-scoring module and verified capability",
+    "short bullet citing high-scoring module and verified capability"
+  ],
+  "concerns": [
+    "short bullet citing failing or weak area and its operational impact",
+    "short bullet citing failing or weak area and its operational impact"
+  ],
+  "areas_for_improvement": [
+    {
+      "module_name": "exact name of failing or lowest scoring module",
+      "score": 34.0,
+      "severity": "HIGH" | "CRITICAL" | "MEDIUM",
+      "issue": "one sentence explaining the exact failure or anomaly detected (e.g. bias disparity or outlier rate)",
+      "action": "one sentence providing the specific corrective action to fix it"
+    }
+  ],
+  "next_steps": [
+    "short actionable priority 1",
+    "short actionable priority 2",
+    "short actionable priority 3"
+  ],
+  "charts": []
 }
+
 Rules:
-- Base EVERYTHING strictly on the provided data. Never invent numbers.
-- Write natural, human-readable prose. NEVER output raw ENUM-style tokens such as
-  READY_WITH_MONITORING, NEEDS_IMPROVEMENT or NOT_READY inside headline, narrative,
-  highlights, strengths, concerns or next_steps — write them as normal words
-  (e.g. "ready with monitoring", "needs improvement"). The only field allowed to
-  contain an enum token is "verdict".
-- highlights: 3 to 6 items a reviewer must see first. Each "value" must be short
-  (<= 16 characters) so it fits a small tile — e.g. "82.2 / 100", "11 / 17", "High".
-  Put the descriptive words in "label", not "value".
-- Include charts ONLY when they add insight (e.g. phase scores, weakest modules).
-  Use at most 2 charts. Omit the "charts" array entirely if none help. Chart
-  "name" fields must be short, human-readable labels.
-- Keep every string tight and professional. This is a defense-grade V&V report.
+1. Determinism: Base EVERYTHING strictly on the provided JSON data. Never invent metrics or numbers.
+2. Structure: Always populate exactly 4 items in 'highlights', 2-4 items in 'strengths', 2-4 items in 'concerns', and all failing/weak modules in 'areas_for_improvement' sorted ascending by score (lowest score first).
+3. Horizontal Score Bars: Do NOT generate vertical bar charts in 'charts'. Keep 'charts' empty ([]) because weaknesses are displayed as structured horizontal score bars.
+4. Natural Prose: Never output raw ENUM-style tokens like READY_WITH_MONITORING or NEEDS_IMPROVEMENT inside narrative or bullets — write 'ready with monitoring' or 'needs improvement'. The only field with the raw enum is 'verdict'.
+5. Professional tone: Precise, objective, defense-grade V&V evaluation.
 """
 
 
 def generate_executive_summary(summary_json: dict, model: str = None) -> dict:
-    """Ask Gemini for a fully dynamic executive summary object."""
+    """Ask Gemini for a fully deterministic and structured executive summary object."""
     data = _compact_results(summary_json)
     prompt = (
         "You are a senior AI Verification & Validation (V&V) assessor. "
         "You are given the raw machine-readable results of a 17-module V&V pipeline "
-        "that was run against an AI/ML model. Write a dynamic executive summary that "
+        "that was run against an AI/ML model. Write a structured, consistent executive summary that "
         "an evaluator can act on.\n\n"
         f"RAW PIPELINE RESULTS (JSON):\n{json.dumps(data, default=str)}\n\n"
         f"{SUMMARY_SCHEMA_HINT}"
@@ -121,13 +131,44 @@ def generate_executive_summary(summary_json: dict, model: str = None) -> dict:
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
-            temperature=0.4,
+            temperature=0.0,
             max_output_tokens=4000,
-            # Disable extended "thinking" for a fast, responsive summary.
+            # Disable extended thinking for instant, deterministic generation.
             thinking_config=types.ThinkingConfig(thinking_budget=0),
         ),
     )
-    return json.loads(resp.text)
+    raw_text = resp.text.strip()
+    # Clean potential markdown fences if present
+    if raw_text.startswith("```json"):
+        raw_text = raw_text[7:]
+    if raw_text.startswith("```"):
+        raw_text = raw_text[3:]
+    if raw_text.endswith("```"):
+        raw_text = raw_text[:-3]
+    parsed = json.loads(raw_text.strip())
+
+    # Fallback normalization: Ensure areas_for_improvement is populated if empty
+    if not parsed.get("areas_for_improvement"):
+        weak_mods = []
+        for mid, r in (summary_json.get("module_results") or {}).items():
+            sc = r.get("score") or 0.0
+            if not r.get("passed", True) or sc < 80.0:
+                anoms = r.get("anomalies", [])
+                recs = r.get("recommendations", [])
+                issue_text = anoms[0].get("message", "Module scored below acceptable threshold") if anoms else r.get("summary", "Needs improvement")
+                action_text = recs[0] if recs else (anoms[0].get("recommendation", "Review and remediate module findings") if anoms else "Review and remediate findings")
+                sev = "HIGH" if not r.get("passed", True) or sc < 50.0 else "MEDIUM"
+                weak_mods.append({
+                    "module_name": r.get("module_name", mid),
+                    "score": round(float(sc), 1),
+                    "severity": sev,
+                    "issue": issue_text,
+                    "action": action_text
+                })
+        weak_mods.sort(key=lambda x: x["score"])
+        parsed["areas_for_improvement"] = weak_mods
+
+    return parsed
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -177,7 +218,7 @@ def generate_remediation_markdown(summary_json: dict, model: str = None) -> str:
         model=model or DEFAULT_MODEL,
         contents=prompt,
         config=types.GenerateContentConfig(
-            temperature=0.3,
+            temperature=0.0,
             max_output_tokens=12000,
             # Disable extended "thinking" so the download returns promptly.
             thinking_config=types.ThinkingConfig(thinking_budget=0),

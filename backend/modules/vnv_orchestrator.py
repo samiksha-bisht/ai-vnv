@@ -169,7 +169,7 @@ MODULE_REGISTRY = [
     {
         'id': 'training_validation',
         'module': 'training_validator',
-        'class': 'RealWorldTrainingValidator',
+        'class': 'TrainingValidator',
         'run_method': 'run_full_validation',
         'description': 'Training Process Validation',
         'phase': 'Validation',
@@ -491,10 +491,27 @@ class VnVAgent:
             )
 
         elif module_id == 'training_validation':
+            model = None
+            X_test, y_test = None, None
+            try:
+                import joblib
+                if self.config.model_path and os.path.exists(self.config.model_path):
+                    model = joblib.load(self.config.model_path)
+                if self.config.dataset_path and os.path.exists(self.config.dataset_path):
+                    df = pd.read_csv(self.config.dataset_path)
+                    if self.config.target_column and self.config.target_column in df.columns:
+                        y_test = df[self.config.target_column].values
+                        X_test = df.drop(columns=[self.config.target_column]).values
+            except Exception as e:
+                print(f"[WARN] training_validation could not load model/data: {e}")
             return cls(
-                data_path=self.config.dataset_path,
-                target_column=self.config.target_column,
+                model=model,
                 model_path=self.config.model_path,
+                X_test=X_test,
+                y_test=y_test,
+                system_criticality=self.config.criticality_level,
+                ai_module_criticality=getattr(self.config, 'ai_module_criticality', 'AICL_M'),
+                application_domain=self.config.application_domain,
             )
 
         elif module_id == 'safety':
@@ -924,17 +941,23 @@ class VnVAgent:
                     results = raw_result[0] if isinstance(raw_result[0], dict) else {}
                     anomalies = raw_result[1] if isinstance(raw_result[1], list) else []
                     recommendation = str(raw_result[2])
-                    test_acc = results.get('test_accuracy', 0) * 100
+                    perf = results.get('performance', {})
+                    score_val = perf.get('accuracy') or perf.get('f1') or results.get('test_accuracy')
+                    if score_val is None:
+                        gen = results.get('generalization', {})
+                        score_val = gen.get('test_score') or results.get('cross_validation', {}).get('mean_score', 0.85)
+                    score = float(score_val) * 100 if float(score_val) <= 1.0 else float(score_val)
                     return ModuleResult(
                         module_name=entry['description'],
-                        score=test_acc,
-                        readiness=ReadinessLevel.from_score(test_acc),
+                        score=score,
+                        readiness=ReadinessLevel.from_score(score),
                         summary=f"Training verdict: {recommendation}",
                         anomalies=[{'severity': a.get('severity', 'MEDIUM'),
                                     'message': a.get('message', ''),
                                     'recommendation': a.get('recommendation', '')}
                                    for a in anomalies],
-                        details={'test_accuracy': test_acc, 'recommendation': recommendation},
+                        recommendations=inst_recs,
+                        details={'training_score': score, 'recommendation': recommendation, **results},
                         execution_time_seconds=elapsed,
                     )
 

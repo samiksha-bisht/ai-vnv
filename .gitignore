@@ -1,59 +1,63 @@
 # Python
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
+*$py.class
+*.so
 .env
+.venv/
+env/
+venv/
 
-# Node
+# Node & Frontend Build
 frontend/node_modules/
 frontend/dist/
+frontend/.vite/
+.eslintcache
 
-# Generated V&V artifacts (regenerated at runtime by the pipeline)
+# Generated Runtime V&V Outputs & Reports
+outputs/*
+!outputs/.gitkeep
+vnv_reports/
+uploads/*
+!uploads/.gitkeep
+frontend/public/data.json
+frontend/public/metrics.json
+frontend/public/outputs/
+
+# Root and Module Output Files
+*.png
+*.csv
+!data/*.csv
 *.txt
 !requirements.txt
 !backend/requirements.txt
 !**/requirements.txt
-*.png
-*.csv
-!data/airline_test_data.csv
-!data/cyber_test_data.csv
-!data/loan_test_data.csv
 backend/modules/*.txt
 backend/modules/*.png
 backend/modules/*.csv
 backend/modules/*.json
 backend/modules/*.md
-outputs/*
-!outputs/.gitkeep
-vnv_reports/
+backend/modules/*.html
 
-# Copied frontend data (synced at runtime from outputs/)
-frontend/public/data.json
-frontend/public/metrics.json
-frontend/public/outputs/
-
-# Uploads (user files, now cached client-side in IndexedDB)
-uploads/*
-!uploads/.gitkeep
-
-# IDE
-.vscode/
-.idea/
+# Temporary / Scratch Files
+scratch_*
+*.tmp
+*.log
+*.bak
 *.swp
 *.swo
 
-# OS
-.DS_Store
-Thumbs.db
+# Large Intermediate Datasets
+data/Air-Clean.csv
 
-# Type checker config
-pyrightconfig.json
-
-# Documentation & Large Guidelines / Extracted Text
+# Documentation / Large PDF Storage
 docs/
 *.pdf
-scratch_*.txt
 
-# Large Raw Datasets
-data/Air-Clean.csv
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+pyrightconfig.json
 

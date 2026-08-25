@@ -1,26 +1,68 @@
 """
 ================================================================================
-V&V RIGOR LEVELS MODULE - PRODUCTION READY
+DRDO V&V RIGOR LEVELS MODULE - TABLE 3 COMPLIANT
 ================================================================================
-Purpose: Map V&V rigor levels to criticality and assign appropriate V&V levels
+Purpose: Map V&V rigor levels to criticality per DRDO Table 3
 
-Rigor Levels (R1-R5):
-- R5 (Maximum Rigor): Formal methods, independent V&V, exhaustive testing
-- R4 (High Rigor): Comprehensive testing, third-party review, formal verification
-- R3 (Standard Rigor): Standard testing, peer review, automated validation
-- R2 (Basic Rigor): Basic testing, documentation review
-- R1 (Minimal Rigor): Minimal testing, self-certification
+DRDO References (VERIFIED against source document):
+- Table 1: Criticality Levels Assessment (CL1-CL5)
+- Table 2: Criticality of AI Module (AICL_H/M/L)
+- Table 3: Suggested V&V Levels (AIVV_C/E/N) - VERBATIM
+- Table 4: Rigor of V&V (AIVV_N/E/C descriptions) - VERBATIM
 
-Mapping Factors:
-- Criticality Level (CL1-CL5)
-- Risk Score (0-100)
-- Safety Impact
-- Human Oversight Level
-- Regulatory Requirements
+DRDO Table 3 Mapping (VERIFIED):
+| CL | AICL_H | AICL_M | AICL_L |
+|---|---|---|---|
+| CL1 | AIVV_C | AIVV_C | AIVV_C |
+| CL2 | AIVV_C | AIVV_E | AIVV_E |
+| CL3 | AIVV_E | AIVV_E | AIVV_N |
+| CL4 | AIVV_E | AIVV_N | AIVV_N |
+| CL5 | AIVV_E | AIVV_N | AIVV_N |
+
+DRDO Table 4 - Rigor of V&V (VERBATIM from source, bullet-by-bullet):
+
+AIVV_N (Normal):
+• All-important V&V and test cases will be verified with real data and if required
+  can be supplemented with relevant data and synthetic data where real data is
+  not available. It is desirable to have as much real data possible.
+• Normal Testing shall be repeated for major update of AI model because of either
+  change in architecture or major change in data, etc.
+• It is desirable to repeat the tests and verification process for any slight
+  changes in data or architecture.
+• The tests focus on functionality, performance, and usability.
+• Ensures the AI meets expected behavior but does not require deep validation.
+
+AIVV_E (Extensive):
+• The V&V shall be exhaustive and test data can have relevant data and synthetic
+  data where real data is not available. However, for important test cases,
+  real data shall also be made available.
+• Extensive Verification is mandatory for every update of AI model.
+• Over and above V&V level of Normal, it includes robustness, fairness, bias
+  detection, and adversarial testing.
+• Ensures reliability under different conditions.
+
+AIVV_C (Complete):
+• The V&V should not only be extensive but should also ensure testing with real
+  data samples covering all the specified scenarios along with relevant data.
+• Synthetic data can only be used sparingly.
+• Over and Above Extensive, this level of V&V involves explainability, regulatory
+  compliance, security, reliability under various conditions and fail-safe
+  mechanisms.
+• Complete verification is mandatory for every update of AI model.
+
+Rigor Levels (Author-defined enrichment, NOT DRDO-specified):
+- R5: Maximum Rigor (AIVV_C)
+- R4: High Rigor (AIVV_C) - Alias for R5, included for completeness
+- R3: Standard Rigor (AIVV_E)
+- R2: Basic Rigor (AIVV_N)
+- R1: Minimal Rigor (AIVV_N) - Alias for R2, included for completeness
 
 Usage:
-    rigor = VnVRigorAssessor(criticality_level="CL4", risk_score=75)
-    level, requirements = rigor.determine_rigor_level()
+    assessor = VnVRigorAssessor(
+        criticality_level="CL2",
+        ai_module_criticality="AICL_H"
+    )
+    level, requirements = assessor.determine_rigor_level()
 ================================================================================
 """
 
@@ -41,24 +83,51 @@ warnings.filterwarnings('ignore')
 __all__ = ['Table3VnVRigorLevel', 'VnVRigorLevel', 'VnVRequirement', 'VnVActivity', 'VnVRigorAssessor']
 
 # Set style for better plots
-plt.style.use('seaborn-v0_8-darkgrid')
+try:
+    plt.style.use('seaborn-v0_8-darkgrid')
+except:
+    plt.style.use('default')
 sns.set_palette("husl")
 
 # ============================================================================
-# ENUMS AND DATA CLASSES
+# DRDO TABLE 3 - SUGGESTED V&V LEVELS (VERBATIM)
 # ============================================================================
 
 class Table3VnVRigorLevel(Enum):
-    """DRDO Table 3 - Suggested V&V levels"""
-    AIVV_C = "AIVV_C - Complete V&V (Mandatory for high criticality/impact)"
-    AIVV_E = "AIVV_E - Extensive V&V (Substantial testing and verification)"
-    AIVV_N = "AIVV_N - Normal V&V (Standard verification activities)"
+    """
+    DRDO Table 3 - Suggested V&V levels (VERBATIM from source)
+    
+    This is the AUTHORITATIVE DRDO V&V rigor classification.
+    """
+    AIVV_C = "AIVV_C - Complete V&V"
+    AIVV_E = "AIVV_E - Extensive V&V"
+    AIVV_N = "AIVV_N - Normal V&V"
 
     @classmethod
-    def from_matrix(cls, cl: str, aicl: str = 'AICL_H'):
+    def from_matrix(cls, cl: str, aicl: str) -> 'Table3VnVRigorLevel':
+        """
+        Get V&V rigor level from DRDO Table 3 matrix.
+        
+        This implements the verbatim Table 3 mapping from the DRDO document.
+        
+        Table 3 Mapping (VERIFIED):
+        CL1: All AICL levels → AIVV_C
+        CL2: AICL_H → AIVV_C, AICL_M/L → AIVV_E
+        CL3: AICL_H/M → AIVV_E, AICL_L → AIVV_N
+        CL4: AICL_H → AIVV_E, AICL_M/L → AIVV_N
+        CL5: AICL_H → AIVV_E, AICL_M/L → AIVV_N
+        
+        Args:
+            cl: Criticality level (CL1-CL5)
+            aicl: AI module criticality (AICL_H, AICL_M, AICL_L)
+            
+        Returns:
+            Table3VnVRigorLevel: AIVV_C, AIVV_E, or AIVV_N
+        """
         cl_norm = str(cl).upper().strip()
         aicl_norm = str(aicl).upper().strip()
-        # Table 3 Suggested V&V Levels (DRDO Guidelines)
+        
+        # Table 3: Suggested V&V Levels (DRDO Guidelines - VERBATIM)
         if cl_norm == 'CL1':
             return cls.AIVV_C
         elif cl_norm == 'CL2':
@@ -69,29 +138,124 @@ class Table3VnVRigorLevel(Enum):
             return cls.AIVV_E if aicl_norm == 'AICL_H' else cls.AIVV_N
         elif cl_norm == 'CL5':
             return cls.AIVV_E if aicl_norm == 'AICL_H' else cls.AIVV_N
-        return cls.AIVV_E
+        else:
+            # Default fallback (should not happen with valid inputs)
+            return cls.AIVV_E
+    
+    def get_rigor_description(self) -> str:
+        """
+        Get DRDO Table 4 rigor description (VERBATIM from source).
+        
+        Returns:
+            Bullet-formatted string with all bullets from Table 4.
+        """
+        bullets = self.get_rigor_description_bullets()
+        return "\n".join(f"• {b}" for b in bullets)
+    
+    def get_rigor_description_bullets(self) -> List[str]:
+        """
+        Get DRDO Table 4 rigor description as individual bullet points (VERBATIM).
+        
+        Returns:
+            List of bullet point strings for the rigor level, exactly as in source.
+        """
+        bullets = {
+            'AIVV_C': [
+                "The V&V should not only be extensive but should also ensure testing "
+                "with real data samples covering all the specified scenarios along with "
+                "relevant data.",
+                "Synthetic data can only be used sparingly.",
+                "Over and Above Extensive, this level of V&V involves explainability, "
+                "regulatory compliance, security, reliability under various conditions "
+                "and fail-safe mechanisms.",
+                "Complete verification is mandatory for every update of AI model."
+            ],
+            'AIVV_E': [
+                "The V&V shall be exhaustive and test data can have relevant data and "
+                "synthetic data where real data is not available. However, for important "
+                "test cases, real data shall also be made available.",
+                "Extensive Verification is mandatory for every update of AI model.",
+                "Over and above V&V level of Normal, it includes robustness, fairness, "
+                "bias detection, and adversarial testing.",
+                "Ensures reliability under different conditions."
+            ],
+            'AIVV_N': [
+                "All-important V&V and test cases will be verified with real data and "
+                "if required can be supplemented with relevant data and synthetic data "
+                "where real data is not available. It is desirable to have as much real "
+                "data possible.",
+                "Normal Testing shall be repeated for major update of AI model because "
+                "of either change in architecture or major change in data, etc.",
+                "It is desirable to repeat the tests and verification process for any "
+                "slight changes in data or architecture.",
+                "The tests focus on functionality, performance, and usability.",
+                "Ensures the AI meets expected behavior but does not require deep "
+                "validation."
+            ]
+        }
+        return bullets.get(self.name, [])
+
+
+# ============================================================================
+# V&V RIGOR LEVEL (AUTHOR-DEFINED ENRICHMENT)
+# ============================================================================
 
 class VnVRigorLevel(Enum):
-    """V&V Rigor levels R1-R5 (Aligned with Table 3 AIVV levels)"""
-    R5_MAXIMUM = "R5 - Maximum Rigor (AIVV_C)"
-    R4_HIGH = "R4 - High Rigor (AIVV_C/E)"
-    R3_STANDARD = "R3 - Standard Rigor (AIVV_E)"
-    R2_BASIC = "R2 - Basic Rigor (AIVV_N)"
-    R1_MINIMAL = "R1 - Minimal Rigor (AIVV_N)"
+    """
+    V&V Rigor levels with additional context (AUTHOR-DEFINED ENRICHMENT).
     
-    def get_color(self):
+    NOTE: The authoritative DRDO classification is Table3VnVRigorLevel (AIVV_C/E/N).
+    This enum provides additional context (effort, independence, etc.) but the
+    actual rigor level MUST be determined via Table3VnVRigorLevel.from_matrix().
+    
+    Mapping to DRDO Table 3 (author-defined):
+    - AIVV_C → R5 (Maximum Rigor)
+    - AIVV_E → R3 (Standard Rigor)
+    - AIVV_N → R2 (Basic Rigor)
+    
+    Note: R1 (Minimal Rigor) and R4 (High Rigor) are included for completeness
+    but are not reachable from the current mapping. They may be used if the
+    mapping is extended in the future.
+    """
+    R5_MAXIMUM = "R5 - Maximum Rigor"
+    R4_HIGH = "R4 - High Rigor"      # Unreachable from current mapping - included for completeness
+    R3_STANDARD = "R3 - Standard Rigor"
+    R2_BASIC = "R2 - Basic Rigor"
+    R1_MINIMAL = "R1 - Minimal Rigor"  # Unreachable from current mapping - included for completeness
+    
+    @classmethod
+    def from_table3(cls, table3_level: Table3VnVRigorLevel) -> 'VnVRigorLevel':
+        """
+        Map DRDO Table 3 level to internal rigor level.
+        
+        This mapping is AUTHOR-DEFINED for convenience, NOT DRDO-specified.
+        
+        Args:
+            table3_level: DRDO Table 3 AIVV level
+            
+        Returns:
+            VnVRigorLevel: Internal rigor level
+        """
+        mapping = {
+            Table3VnVRigorLevel.AIVV_C: cls.R5_MAXIMUM,
+            Table3VnVRigorLevel.AIVV_E: cls.R3_STANDARD,
+            Table3VnVRigorLevel.AIVV_N: cls.R2_BASIC
+        }
+        return mapping.get(table3_level, cls.R3_STANDARD)
+    
+    def get_color(self) -> str:
         """Get color for visualization"""
         colors = {
-            "R5 - Maximum Rigor": "#8B0000",  # Dark Red
-            "R4 - High Rigor": "#DC143C",     # Crimson
-            "R3 - Standard Rigor": "#FFA500", # Orange
-            "R2 - Basic Rigor": "#FFD700",    # Gold
-            "R1 - Minimal Rigor": "#90EE90"   # Light Green
+            "R5 - Maximum Rigor": "#8B0000",
+            "R4 - High Rigor": "#DC143C",
+            "R3 - Standard Rigor": "#FFA500",
+            "R2 - Basic Rigor": "#FFD700",
+            "R1 - Minimal Rigor": "#90EE90"
         }
         return colors.get(self.value, "#808080")
     
-    def get_effort(self):
-        """Get estimated effort level"""
+    def get_effort(self) -> str:
+        """Get estimated effort level (Author-defined, not DRDO-specified)"""
         efforts = {
             "R5 - Maximum Rigor": "Very High (500-1000+ hours)",
             "R4 - High Rigor": "High (200-500 hours)",
@@ -101,8 +265,8 @@ class VnVRigorLevel(Enum):
         }
         return efforts.get(self.value, "Unknown")
     
-    def get_independence(self):
-        """Get required independence level"""
+    def get_independence(self) -> str:
+        """Get required independence level (Author-defined, not DRDO-specified)"""
         independence = {
             "R5 - Maximum Rigor": "Independent Third-Party V&V",
             "R4 - High Rigor": "Independent Team within Organization",
@@ -112,10 +276,12 @@ class VnVRigorLevel(Enum):
         }
         return independence.get(self.value, "Unknown")
 
+
 @dataclass
 class VnVRequirement:
     """V&V requirements for a rigor level"""
     level: VnVRigorLevel
+    drdo_level: Table3VnVRigorLevel
     testing_requirements: List[str]
     documentation_requirements: List[str]
     review_requirements: List[str]
@@ -125,9 +291,10 @@ class VnVRequirement:
     independence_level: str
     deliverables: List[str]
 
+
 @dataclass
 class VnVActivity:
-    """Specific V&V activity"""
+    """Specific V&V activity (Author-defined enrichment)"""
     activity_id: str
     name: str
     description: str
@@ -137,60 +304,9 @@ class VnVActivity:
     tools: List[str]
     deliverables: List[str]
 
-# ============================================================================
-# V&V RIGOR MATRIX
-# ============================================================================
-
-RIGOR_MAPPING_MATRIX = {
-    # (criticality_score_range, risk_score_range, safety_level) -> rigor_level
-    'R5_MAXIMUM': {
-        'criticality_min': 85,
-        'risk_min': 80,
-        'safety_levels': ['critical'],
-        'domains': ['aerospace', 'medical'],
-        'oversight_levels': ['Manual Control']
-    },
-    'R4_HIGH': {
-        'criticality_min': 70,
-        'risk_min': 60,
-        'safety_levels': ['high', 'critical'],
-        'domains': ['automotive', 'medical'],
-        'oversight_levels': ['Partial Automation', 'Manual Control']
-    },
-    'R3_STANDARD': {
-        'criticality_min': 50,
-        'risk_min': 40,
-        'safety_levels': ['medium', 'high'],
-        'domains': ['financial', 'general'],
-        'oversight_levels': ['High Automation', 'Partial Automation']
-    },
-    'R2_BASIC': {
-        'criticality_min': 30,
-        'risk_min': 20,
-        'safety_levels': ['low', 'medium'],
-        'domains': ['general'],
-        'oversight_levels': ['Conditional Automation', 'High Automation']
-    },
-    'R1_MINIMAL': {
-        'criticality_min': 0,
-        'risk_min': 0,
-        'safety_levels': ['none', 'low'],
-        'domains': ['general'],
-        'oversight_levels': ['Full Automation', 'Conditional Automation']
-    }
-}
-
-# Domain-specific modifiers
-DOMAIN_MODIFIERS = {
-    'aerospace': {'rigor_shift': 1, 'min_rigor': VnVRigorLevel.R4_HIGH},
-    'medical': {'rigor_shift': 1, 'min_rigor': VnVRigorLevel.R3_STANDARD},
-    'automotive': {'rigor_shift': 0, 'min_rigor': VnVRigorLevel.R3_STANDARD},
-    'financial': {'rigor_shift': -1, 'min_rigor': VnVRigorLevel.R2_BASIC},
-    'general': {'rigor_shift': -2, 'min_rigor': VnVRigorLevel.R1_MINIMAL}
-}
 
 # ============================================================================
-# V&V ACTIVITIES DATABASE
+# V&V ACTIVITIES DATABASE (Author-defined enrichment, not DRDO-specified)
 # ============================================================================
 
 VnV_ACTIVITIES = [
@@ -304,25 +420,36 @@ VnV_ACTIVITIES = [
     )
 ]
 
+
 # ============================================================================
 # V&V RIGOR ASSESSOR CLASS
 # ============================================================================
 
 class VnVRigorAssessor:
     """
-    Determines V&V rigor requirements based on criticality and risk
+    Determines V&V rigor requirements based on DRDO Table 3.
+    
+    The rigor level is determined EXCLUSIVELY from CL (Criticality Level)
+    and AICL (AI Module Criticality) using DRDO Table 3's verbatim mapping.
+    
+    Additional context (effort estimates, activities, etc.) is author-defined
+    enrichment for practical use, NOT DRDO-specified.
+    
+    Usage:
+        assessor = VnVRigorAssessor(
+            criticality_level="CL2",
+            ai_module_criticality="AICL_H"
+        )
+        level, requirements = assessor.determine_rigor_level()
     """
     
-    def __init__(self, system_name: str = "AI System",
-                 application_domain: str = 'general',
-                 criticality_level: str = 'CL3',
-                 criticality_score: float = None,
-                 risk_score: float = 50.0,
-                 safety_impact: str = 'medium',
-                 human_oversight_level: str = 'High Automation',
-                 regulatory_requirements: List[str] = None,
-                 budget_constraint: str = 'standard',
-                 timeline_constraint: str = 'standard'):
+    def __init__(
+        self,
+        system_name: str = "AI System",
+        criticality_level: str = 'CL3',
+        ai_module_criticality: str = 'AICL_M',
+        application_domain: str = 'general'
+    ):
         """
         Initialize V&V Rigor Assessor
         
@@ -330,45 +457,45 @@ class VnVRigorAssessor:
         -----------
         system_name : str
             Name of the system
+        criticality_level : str
+            'CL1', 'CL2', 'CL3', 'CL4', 'CL5' (DRDO Table 1)
+        ai_module_criticality : str
+            'AICL_H', 'AICL_M', 'AICL_L' (DRDO Table 2)
         application_domain : str
             'medical', 'automotive', 'aerospace', 'financial', 'general'
-        criticality_level : str
-            'CL1', 'CL2', 'CL3', 'CL4', 'CL5'
-        criticality_score : float
-            Numeric criticality score (0-100)
-        risk_score : float
-            Risk score from 0-100
-        safety_impact : str
-            'none', 'low', 'medium', 'high', 'critical'
-        human_oversight_level : str
-            From Human Intervention Module
-        regulatory_requirements : List[str]
-            Applicable regulations
-        budget_constraint : str
-            'minimal', 'standard', 'high', 'unlimited'
-        timeline_constraint : str
-            'aggressive', 'standard', 'relaxed'
+            (Used only for context, does NOT affect rigor level per DRDO Table 3)
         """
-        print("="*70)
-        print("  V&V RIGOR LEVELS MODULE - PRODUCTION READY")
-        print("="*70)
+        print("=" * 80)
+        print("  DRDO V&V RIGOR LEVELS MODULE")
+        print("  Reference: DRDO AI V&V Guidelines, Chapter 3, Table 3")
+        print("=" * 80)
         
         self.system_name = system_name
         self.application_domain = application_domain
-        self.criticality_level = criticality_level
-        self.criticality_score = criticality_score or self._criticality_to_score(criticality_level)
-        self.risk_score = risk_score
-        self.safety_impact = safety_impact
-        self.human_oversight_level = human_oversight_level
-        self.regulatory_requirements = regulatory_requirements or []
-        self.budget_constraint = budget_constraint
-        self.timeline_constraint = timeline_constraint
+        self.criticality_level = criticality_level.upper()
+        self.ai_module_criticality = ai_module_criticality.upper()
         
-        # Get domain modifier
-        self.domain_modifier = DOMAIN_MODIFIERS.get(application_domain, DOMAIN_MODIFIERS['general'])
+        # Validate inputs
+        valid_cls = ['CL1', 'CL2', 'CL3', 'CL4', 'CL5']
+        valid_aicl = ['AICL_H', 'AICL_M', 'AICL_L']
         
-        # Determine rigor level
-        self.rigor_level = self._determine_rigor_level()
+        if self.criticality_level not in valid_cls:
+            raise ValueError(f"Invalid criticality_level: {self.criticality_level}. Must be one of {valid_cls}")
+        if self.ai_module_criticality not in valid_aicl:
+            raise ValueError(f"Invalid ai_module_criticality: {self.ai_module_criticality}. Must be one of {valid_aicl}")
+        
+        # Determine DRDO Table 3 rigor level
+        self.table3_level = Table3VnVRigorLevel.from_matrix(
+            self.criticality_level, 
+            self.ai_module_criticality
+        )
+        
+        # Map to internal rigor level (author-defined enrichment)
+        self.rigor_level = VnVRigorLevel.from_table3(self.table3_level)
+        
+        # Get DRDO Table 4 description (verbatim bullet-by-bullet)
+        self.rigor_description = self.table3_level.get_rigor_description()
+        self.rigor_description_bullets = self.table3_level.get_rigor_description_bullets()
         
         # Generate requirements
         self.rigor_requirements = self._generate_rigor_requirements()
@@ -376,137 +503,76 @@ class VnVRigorAssessor:
         # Select activities
         self.selected_activities = self._select_activities()
         
-        print(f"\n[INIT] V&V Rigor Assessor ready")
-        print(f"[SYSTEM] {system_name}")
-        print(f"[DOMAIN] {application_domain.upper()}")
-        print(f"[CRITICALITY] {criticality_level} (Score: {self.criticality_score:.0f})")
-        print(f"[RISK SCORE] {risk_score:.0f}/100")
-        print(f"[RIGOR LEVEL] {self.rigor_level.value}")
-    
-    def _criticality_to_score(self, level: str) -> float:
-        """Convert CL level to numeric severity score per DRDO Table 1 (CL1 Catastrophic = 95, CL5 None = 20)"""
-        mapping = {
-            'CL1': 95,  # Catastrophic
-            'CL2': 80,  # Critical
-            'CL3': 60,  # Moderate
-            'CL4': 40,  # Minor
-            'CL5': 20   # No Safety Effect
-        }
-        return mapping.get(level.upper(), 50)
-    
-    def _safety_to_score(self, impact: str) -> float:
-        """Convert safety impact to score"""
-        mapping = {
-            'none': 0,
-            'low': 25,
-            'medium': 50,
-            'high': 75,
-            'critical': 100
-        }
-        return mapping.get(impact.lower(), 50)
-    
-    def _determine_rigor_level(self) -> VnVRigorLevel:
-        """Determine required V&V rigor level"""
-        
-        # Calculate base level from criticality and risk
-        combined_score = (self.criticality_score * 0.6 + self.risk_score * 0.4)
-        
-        if combined_score >= 85:
-            base_level = VnVRigorLevel.R5_MAXIMUM
-        elif combined_score >= 70:
-            base_level = VnVRigorLevel.R4_HIGH
-        elif combined_score >= 50:
-            base_level = VnVRigorLevel.R3_STANDARD
-        elif combined_score >= 30:
-            base_level = VnVRigorLevel.R2_BASIC
-        else:
-            base_level = VnVRigorLevel.R1_MINIMAL
-        
-        # Apply domain modifier
-        rigor_shift = self.domain_modifier.get('rigor_shift', 0)
-        final_level = self._shift_rigor_level(base_level, rigor_shift)
-        
-        # Ensure minimum rigor for domain
-        min_rigor = self.domain_modifier.get('min_rigor', VnVRigorLevel.R1_MINIMAL)
-        if self._level_to_numeric(final_level) < self._level_to_numeric(min_rigor):
-            final_level = min_rigor
-        
-        # Safety impact override
-        if self.safety_impact == 'critical' and self._level_to_numeric(final_level) < self._level_to_numeric(VnVRigorLevel.R4_HIGH):
-            final_level = VnVRigorLevel.R4_HIGH
-        
-        # Regulatory override
-        if any(reg in ['FDA', 'EASA', 'FAA'] for reg in self.regulatory_requirements):
-            if self._level_to_numeric(final_level) < self._level_to_numeric(VnVRigorLevel.R4_HIGH):
-                final_level = VnVRigorLevel.R4_HIGH
-        
-        return final_level
-    
-    def _shift_rigor_level(self, level: VnVRigorLevel, shift: int) -> VnVRigorLevel:
-        """Shift rigor level up or down"""
-        levels = [VnVRigorLevel.R1_MINIMAL, VnVRigorLevel.R2_BASIC, 
-                  VnVRigorLevel.R3_STANDARD, VnVRigorLevel.R4_HIGH, 
-                  VnVRigorLevel.R5_MAXIMUM]
-        
-        current_idx = levels.index(level)
-        new_idx = max(0, min(len(levels) - 1, current_idx + shift))
-        return levels[new_idx]
-    
-    def _level_to_numeric(self, level: VnVRigorLevel) -> int:
-        """Convert rigor level to numeric"""
-        mapping = {
-            VnVRigorLevel.R1_MINIMAL: 1,
-            VnVRigorLevel.R2_BASIC: 2,
-            VnVRigorLevel.R3_STANDARD: 3,
-            VnVRigorLevel.R4_HIGH: 4,
-            VnVRigorLevel.R5_MAXIMUM: 5
-        }
-        return mapping.get(level, 3)
+        print(f"\n[DRDO TABLE 3 MAPPING]")
+        print(f"   Criticality Level (CL): {self.criticality_level}")
+        print(f"   AI Module Criticality (AICL): {self.ai_module_criticality}")
+        print(f"   → V&V Rigor Level: {self.table3_level.name} ({self.table3_level.value})")
+        print(f"\n[DRDO TABLE 4 - RIGOR DESCRIPTION] (VERBATIM, bullet-by-bullet)")
+        for bullet in self.rigor_description_bullets:
+            print(f"   • {bullet}")
+        print(f"\n[SYSTEM] {system_name}")
+        print(f"[DOMAIN] {application_domain.upper()} (context only)")
+        print(f"[INTERNAL RIGOR] {self.rigor_level.value}")
+        print(f"[NOTE] R1/R4 in VnVRigorLevel are included for completeness but not reachable")
     
     def _generate_rigor_requirements(self) -> VnVRequirement:
-        """Generate detailed V&V requirements"""
+        """
+        Generate detailed V&V requirements based on DRDO Table 3 level.
         
-        # Requirements based on rigor level
-        if self.rigor_level == VnVRigorLevel.R5_MAXIMUM:
+        NOTE: Requirements are author-defined enrichment based on DRDO Table 4
+        descriptions, NOT a DRDO-specified requirements list.
+        """
+        
+        # Base requirements by DRDO Table 3 level
+        if self.table3_level == Table3VnVRigorLevel.AIVV_C:
             return VnVRequirement(
                 level=self.rigor_level,
+                drdo_level=self.table3_level,
                 testing_requirements=[
-                    "100% code coverage required",
-                    "Formal verification of critical components",
-                    "Independent V&V team",
-                    "Exhaustive edge case testing",
-                    "Fault injection testing",
-                    "Long-duration stability testing"
+                    "Exhaustive testing with real data samples covering all scenarios",
+                    "Robustness testing - resilience to natural disturbances and adversarial inputs",
+                    "Fairness and bias detection testing",
+                    "Adversarial testing - resilience against crafted inputs",
+                    "Explainability and interpretability validation",
+                    "Regulatory compliance verification (see Appendix D)",
+                    "Security testing - resilience against attacks",
+                    "Reliability testing under various conditions",
+                    "Fail-safe mechanism verification"
                 ],
                 documentation_requirements=[
-                    "Complete V&V plan",
-                    "Formal traceability matrix",
-                    "Safety case document",
-                    "Independent audit report",
-                    "Certification package"
+                    "Complete V&V plan (Appendix B)",
+                    "Comprehensive traceability matrix (Table 11, Item 7)",
+                    "Safety Assessment Report (SAR)",
+                    "Hazard Analysis Report",
+                    "FMEA Report",
+                    "Security Assessment Report",
+                    "Compliance documentation",
+                    "Model cards for validation (Appendix E)"
                 ],
                 review_requirements=[
-                    "Independent technical review",
-                    "Safety board review",
+                    "Independent V&V team review",
+                    "Technical review",
                     "Management review",
-                    "External audit"
+                    "Safety board review"
                 ],
                 tools_required=[
-                    "Formal verification tools",
-                    "Static analysis tools",
-                    "Coverage measurement tools",
-                    "Requirements management system"
+                    "Adversarial robustness testing tools",
+                    "Bias and fairness testing tools",
+                    "Explainability tools (SHAP/LIME)",
+                    "Security testing tools",
+                    "Formal verification tools (if applicable)"
                 ],
                 acceptance_criteria=[
                     "All requirements verified",
-                    "Zero critical/high defects",
+                    "No critical/high severity defects",
                     "Independent sign-off obtained",
-                    "Safety case approved"
+                    "Safety case approved",
+                    "All regulatory requirements met"
                 ],
                 effort_estimate=self.rigor_level.get_effort(),
                 independence_level=self.rigor_level.get_independence(),
                 deliverables=[
-                    "V&V Report",
+                    "V&V Complete Report",
                     "Safety Case",
                     "Traceability Matrix",
                     "Audit Report",
@@ -514,21 +580,25 @@ class VnVRigorAssessor:
                 ]
             )
         
-        elif self.rigor_level == VnVRigorLevel.R4_HIGH:
+        elif self.table3_level == Table3VnVRigorLevel.AIVV_E:
             return VnVRequirement(
                 level=self.rigor_level,
+                drdo_level=self.table3_level,
                 testing_requirements=[
-                    ">90% code coverage",
-                    "Comprehensive integration testing",
-                    "Security penetration testing",
+                    "Exhaustive V&V with real data and relevant data",
+                    "Robustness testing",
+                    "Fairness and bias detection testing",
+                    "Adversarial testing",
                     "Performance and load testing",
-                    "Regression test suite"
+                    "Regression test suite",
+                    "Security penetration testing"
                 ],
                 documentation_requirements=[
-                    "V&V plan",
-                    "Test specifications",
-                    "Test reports",
-                    "Defect tracking report"
+                    "V&V plan (Appendix B)",
+                    "Traceability matrix (Table 11, Item 7)",
+                    "Test specifications and reports",
+                    "Defect tracking report",
+                    "Safety Assessment Report"
                 ],
                 review_requirements=[
                     "Peer review of test plans",
@@ -539,13 +609,15 @@ class VnVRigorAssessor:
                     "Test automation framework",
                     "Security scanning tools",
                     "Performance testing tools",
-                    "Defect tracking system"
+                    "Defect tracking system",
+                    "Robustness testing tools"
                 ],
                 acceptance_criteria=[
                     "All test cases executed",
                     "No high severity defects",
                     "Performance requirements met",
-                    "Security requirements met"
+                    "Security requirements met",
+                    "Fairness and bias requirements met"
                 ],
                 effort_estimate=self.rigor_level.get_effort(),
                 independence_level=self.rigor_level.get_independence(),
@@ -553,21 +625,25 @@ class VnVRigorAssessor:
                     "Test Plan",
                     "Test Reports",
                     "Defect Report",
-                    "V&V Summary"
+                    "V&V Summary",
+                    "Security Assessment Report"
                 ]
             )
         
-        elif self.rigor_level == VnVRigorLevel.R3_STANDARD:
+        else:  # AIVV_N
             return VnVRequirement(
                 level=self.rigor_level,
+                drdo_level=self.table3_level,
                 testing_requirements=[
-                    ">70% code coverage",
-                    "Unit and integration testing",
-                    "Basic security testing",
+                    "All-important V&V and test cases verified with real data",
+                    "Functional testing",
+                    "Performance testing",
+                    "Usability testing",
                     "Regression testing"
                 ],
                 documentation_requirements=[
-                    "Test plan",
+                    "V&V plan (Appendix B)",
+                    "Traceability matrix (Table 11, Item 7)",
                     "Test cases",
                     "Test summary report"
                 ],
@@ -583,94 +659,66 @@ class VnVRigorAssessor:
                 acceptance_criteria=[
                     "All test cases passed",
                     "No critical defects",
-                    "Functional requirements met"
+                    "Functional requirements met",
+                    "Performance requirements met"
                 ],
                 effort_estimate=self.rigor_level.get_effort(),
                 independence_level=self.rigor_level.get_independence(),
                 deliverables=[
                     "Test Plan",
                     "Test Results",
-                    "Defect Log"
-                ]
-            )
-        
-        elif self.rigor_level == VnVRigorLevel.R2_BASIC:
-            return VnVRequirement(
-                level=self.rigor_level,
-                testing_requirements=[
-                    ">50% code coverage",
-                    "Basic unit testing",
-                    "Smoke testing"
-                ],
-                documentation_requirements=[
-                    "Basic test cases",
-                    "Test results summary"
-                ],
-                review_requirements=[
-                    "Developer self-review"
-                ],
-                tools_required=[
-                    "Unit test framework"
-                ],
-                acceptance_criteria=[
-                    "Critical functionality works",
-                    "No major crashes"
-                ],
-                effort_estimate=self.rigor_level.get_effort(),
-                independence_level=self.rigor_level.get_independence(),
-                deliverables=[
-                    "Test Results",
-                    "Known Issues List"
-                ]
-            )
-        
-        else:  # R1_MINIMAL
-            return VnVRequirement(
-                level=self.rigor_level,
-                testing_requirements=[
-                    "Basic smoke testing",
-                    "Manual verification"
-                ],
-                documentation_requirements=[
-                    "Simple test checklist"
-                ],
-                review_requirements=[],
-                tools_required=[],
-                acceptance_criteria=[
-                    "System runs without crashing"
-                ],
-                effort_estimate=self.rigor_level.get_effort(),
-                independence_level=self.rigor_level.get_independence(),
-                deliverables=[
-                    "Basic Test Confirmation"
+                    "Defect Log",
+                    "V&V Summary Report"
                 ]
             )
     
     def _select_activities(self) -> List[VnVActivity]:
         """Select appropriate V&V activities for rigor level"""
         selected = []
-        rigor_numeric = self._level_to_numeric(self.rigor_level)
+        
+        # Define numeric mapping for rigor levels
+        rigor_numeric = {
+            VnVRigorLevel.R5_MAXIMUM: 5,
+            VnVRigorLevel.R4_HIGH: 4,
+            VnVRigorLevel.R3_STANDARD: 3,
+            VnVRigorLevel.R2_BASIC: 2,
+            VnVRigorLevel.R1_MINIMAL: 1
+        }
+        
+        current_rigor_numeric = rigor_numeric.get(self.rigor_level, 3)
         
         for activity in VnV_ACTIVITIES:
             # Check if activity supports this rigor level
-            activity_rigor_numeric = max(self._level_to_numeric(rl) for rl in activity.rigor_levels)
-            if activity_rigor_numeric >= rigor_numeric:
+            activity_rigor_numeric = max(
+                rigor_numeric.get(rl, 1) for rl in activity.rigor_levels
+            )
+            if activity_rigor_numeric >= current_rigor_numeric:
                 selected.append(activity)
         
         return selected
     
     # ========================================================================
-    # RESOURCE ESTIMATION
+    # RESOURCE ESTIMATION (Author-defined, not DRDO-specified)
     # ========================================================================
     
     def estimate_resources(self) -> Dict[str, Any]:
-        """Estimate resources needed for V&V"""
+        """
+        Estimate resources needed for V&V.
         
-        rigor_numeric = self._level_to_numeric(self.rigor_level)
+        NOTE: This is author-defined enrichment, NOT DRDO-specified.
+        """
         
-        # Base effort multipliers
+        rigor_numeric = {
+            VnVRigorLevel.R5_MAXIMUM: 5,
+            VnVRigorLevel.R4_HIGH: 4,
+            VnVRigorLevel.R3_STANDARD: 3,
+            VnVRigorLevel.R2_BASIC: 2,
+            VnVRigorLevel.R1_MINIMAL: 1
+        }.get(self.rigor_level, 3)
+        
+        # Base effort multipliers (author-defined)
         effort_multipliers = {
-            5: 1.0,   # R5 is baseline
+            5: 1.0,
             4: 0.7,
             3: 0.4,
             2: 0.15,
@@ -680,7 +728,7 @@ class VnVRigorAssessor:
         base_effort_hours = 500  # Base effort for R5
         estimated_hours = base_effort_hours * effort_multipliers.get(rigor_numeric, 0.4)
         
-        # Adjust for domain
+        # Domain multipliers (author-defined)
         domain_multipliers = {
             'aerospace': 1.5,
             'medical': 1.3,
@@ -691,17 +739,7 @@ class VnVRigorAssessor:
         domain_mult = domain_multipliers.get(self.application_domain, 1.0)
         estimated_hours *= domain_mult
         
-        # Adjust for timeline
-        timeline_multipliers = {
-            'aggressive': 1.5,  # More people needed
-            'standard': 1.0,
-            'relaxed': 0.8
-        }
-        timeline_mult = timeline_multipliers.get(self.timeline_constraint, 1.0)
-        estimated_hours *= timeline_mult
-        
-        # Calculate team size
-        weeks = 4 if self.timeline_constraint == 'standard' else 2 if self.timeline_constraint == 'aggressive' else 8
+        weeks = 4
         team_size = max(1, int(estimated_hours / (weeks * 40)))
         
         return {
@@ -709,7 +747,8 @@ class VnVRigorAssessor:
             'estimated_weeks': weeks,
             'recommended_team_size': team_size,
             'effort_level': self.rigor_level.get_effort(),
-            'independence_level': self.rigor_level.get_independence()
+            'independence_level': self.rigor_level.get_independence(),
+            'note': 'Effort estimates are author-defined, not DRDO-specified'
         }
     
     # ========================================================================
@@ -719,23 +758,31 @@ class VnVRigorAssessor:
     def generate_report(self) -> Dict[str, Any]:
         """Generate comprehensive V&V rigor report"""
         
-        print("\n" + "="*70)
-        print("  V&V RIGOR ASSESSMENT REPORT")
-        print("="*70)
+        print("\n" + "=" * 70)
+        print("  DRDO V&V RIGOR ASSESSMENT REPORT")
+        print("  Reference: DRDO AI V&V Guidelines, Chapter 3, Tables 3 and 4")
+        print("=" * 70)
         
         resources = self.estimate_resources()
+        
+        print(f"\n[DRDO TABLE 3 - V&V RIGOR LEVEL]")
+        print(f"   Criticality Level: {self.criticality_level} (Table 1)")
+        print(f"   AI Module Criticality: {self.ai_module_criticality} (Table 2)")
+        print(f"   V&V Rigor Level: {self.table3_level.name} ({self.table3_level.value})")
+        
+        print(f"\n[DRDO TABLE 4 - RIGOR DESCRIPTION] (VERBATIM, bullet-by-bullet)")
+        for bullet in self.rigor_description_bullets:
+            print(f"   • {bullet}")
         
         print(f"\n[SYSTEM INFORMATION]")
         print(f"   System Name: {self.system_name}")
         print(f"   Domain: {self.application_domain.upper()}")
-        print(f"   Criticality Level: {self.criticality_level} (Score: {self.criticality_score:.0f})")
-        print(f"   Risk Score: {self.risk_score:.0f}/100")
-        print(f"   Safety Impact: {self.safety_impact.upper()}")
         
-        print(f"\n[RIGOR DETERMINATION]")
-        print(f"   Assigned Rigor Level: {self.rigor_level.value}")
-        print(f"   Independence: {self.rigor_level.get_independence()}")
-        print(f"   Effort Estimate: {self.rigor_level.get_effort()}")
+        print(f"\n[V&V REQUIREMENTS SUMMARY]")
+        print(f"   Testing Requirements: {len(self.rigor_requirements.testing_requirements)}")
+        print(f"   Documentation Requirements: {len(self.rigor_requirements.documentation_requirements)}")
+        print(f"   Review Requirements: {len(self.rigor_requirements.review_requirements)}")
+        print(f"   Deliverables: {len(self.rigor_requirements.deliverables)}")
         
         print(f"\n[TESTING REQUIREMENTS]")
         for req in self.rigor_requirements.testing_requirements:
@@ -745,35 +792,30 @@ class VnVRigorAssessor:
         for doc in self.rigor_requirements.documentation_requirements:
             print(f"   • {doc}")
         
-        print(f"\n[REVIEW REQUIREMENTS]")
-        for review in self.rigor_requirements.review_requirements:
-            print(f"   • {review}")
+        print(f"\n[V&V ACTIVITIES]")
+        for activity in self.selected_activities[:8]:
+            print(f"   • {activity.name} ({activity.estimated_duration})")
         
-        print(f"\n[RESOURCE ESTIMATES]")
+        print(f"\n[RESOURCE ESTIMATES (Author-defined)]")
         print(f"   Estimated Hours: {resources['estimated_hours']} hours")
         print(f"   Estimated Weeks: {resources['estimated_weeks']} weeks")
         print(f"   Recommended Team Size: {resources['recommended_team_size']} people")
+        print(f"   Note: Estimates are author-defined, not DRDO-specified")
         
-        print(f"\n[SELECTED V&V ACTIVITIES]")
-        for activity in self.selected_activities:
-            print(f"   • {activity.name} ({activity.estimated_duration})")
-        
-        print(f"\n[DELIVERABLES]")
-        for deliverable in self.rigor_requirements.deliverables:
-            print(f"   • {deliverable}")
-        
-        # Deployment recommendation
         print(f"\n[DEPLOYMENT RECOMMENDATION]")
-        if self.rigor_level in [VnVRigorLevel.R5_MAXIMUM, VnVRigorLevel.R4_HIGH]:
-            print("   ⚠️ HIGH RIGOR REQUIRED - Extensive V&V needed before deployment")
+        if self.table3_level == Table3VnVRigorLevel.AIVV_C:
+            print("   ⚠️ COMPLETE V&V REQUIRED - Highest rigor level")
             print("   → Independent V&V team required")
             print("   → Formal certification may be needed")
-        elif self.rigor_level == VnVRigorLevel.R3_STANDARD:
-            print("   ✅ STANDARD RIGOR - Standard V&V sufficient")
-            print("   → Proceed with standard testing processes")
+            print("   → All safety, security, and regulatory requirements must be met")
+        elif self.table3_level == Table3VnVRigorLevel.AIVV_E:
+            print("   ⚠️ EXTENSIVE V&V REQUIRED - High rigor level")
+            print("   → Comprehensive testing including robustness, fairness, adversarial")
+            print("   → Security testing required")
         else:
-            print("   ✅ LOW RIGOR - Minimal V&V sufficient")
-            print("   → Basic testing and documentation sufficient")
+            print("   ✅ NORMAL V&V - Standard rigor level")
+            print("   → Standard testing processes sufficient")
+            print("   → Focus on functionality, performance, and usability")
         
         # Save report
         self._save_report(resources)
@@ -782,6 +824,7 @@ class VnVRigorAssessor:
         self._create_dashboard(resources)
         
         return {
+            'drdo_level': self.table3_level,
             'rigor_level': self.rigor_level,
             'requirements': self.rigor_requirements,
             'activities': self.selected_activities,
@@ -794,17 +837,23 @@ class VnVRigorAssessor:
         filename = f"vnv_rigor_report_{self.system_name.replace(' ', '_')}_{timestamp}.txt"
         
         with open(filename, 'w', encoding='utf-8') as f:
-            f.write("="*70 + "\n")
-            f.write("V&V RIGOR ASSESSMENT REPORT\n")
+            f.write("=" * 80 + "\n")
+            f.write("DRDO V&V RIGOR ASSESSMENT REPORT\n")
+            f.write("Reference: DRDO AI V&V Guidelines, Chapter 3, Tables 3 and 4\n")
             f.write(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
             f.write(f"System: {self.system_name}\n")
             f.write(f"Domain: {self.application_domain.upper()}\n")
-            f.write("="*70 + "\n\n")
+            f.write("=" * 80 + "\n\n")
             
-            f.write("RIGOR DETERMINATION:\n")
-            f.write(f"  Level: {self.rigor_level.value}\n")
-            f.write(f"  Independence: {self.rigor_level.get_independence()}\n")
-            f.write(f"  Effort: {self.rigor_level.get_effort()}\n\n")
+            f.write("DRDO TABLE 3 - V&V RIGOR LEVEL:\n")
+            f.write(f"  Criticality Level: {self.criticality_level}\n")
+            f.write(f"  AI Module Criticality: {self.ai_module_criticality}\n")
+            f.write(f"  V&V Rigor Level: {self.table3_level.name} ({self.table3_level.value})\n\n")
+            
+            f.write("DRDO TABLE 4 - RIGOR DESCRIPTION (VERBATIM, bullet-by-bullet):\n")
+            for bullet in self.rigor_description_bullets:
+                f.write(f"  • {bullet}\n")
+            f.write("\n")
             
             f.write("TESTING REQUIREMENTS:\n")
             for req in self.rigor_requirements.testing_requirements:
@@ -818,7 +867,7 @@ class VnVRigorAssessor:
             for activity in self.selected_activities:
                 f.write(f"  • {activity.name}: {activity.estimated_duration}\n")
             
-            f.write("\nRESOURCE ESTIMATES:\n")
+            f.write("\nRESOURCE ESTIMATES (Author-defined, not DRDO-specified):\n")
             f.write(f"  Hours: {resources['estimated_hours']}\n")
             f.write(f"  Weeks: {resources['estimated_weeks']}\n")
             f.write(f"  Team Size: {resources['recommended_team_size']}\n")
@@ -832,22 +881,27 @@ class VnVRigorAssessor:
             
             # 1. Rigor level gauge
             ax = axes[0, 0]
-            levels = ['R1', 'R2', 'R3', 'R4', 'R5']
-            level_scores = [1, 2, 3, 4, 5]
-            current_score = self._level_to_numeric(self.rigor_level)
-            colors = ['#90EE90', '#FFD700', '#FFA500', '#DC143C', '#8B0000']
+            levels = ['AIVV_N', 'AIVV_E', 'AIVV_C']
+            level_scores = [1, 2, 3]
+            current_score = {
+                Table3VnVRigorLevel.AIVV_N: 1,
+                Table3VnVRigorLevel.AIVV_E: 2,
+                Table3VnVRigorLevel.AIVV_C: 3
+            }.get(self.table3_level, 2)
+            
+            colors = ['#90EE90', '#FFA500', '#8B0000']
             
             for i, (level, score, color) in enumerate(zip(levels, level_scores, colors)):
                 if current_score >= score:
                     ax.barh(0, 1, left=score-1, color=color, height=0.5, alpha=0.7)
             
             ax.barh(0, 1, left=current_score-1, color='darkblue', height=0.3, alpha=0.8,
-                   label=f'Current: {self.rigor_level.value}')
-            ax.set_xlim(0, 5)
+                   label=f'Current: {self.table3_level.name}')
+            ax.set_xlim(0, 3)
             ax.set_yticks([])
-            ax.set_xticks([0.5, 1.5, 2.5, 3.5, 4.5])
+            ax.set_xticks([0.5, 1.5, 2.5])
             ax.set_xticklabels(levels)
-            ax.set_title('V&V Rigor Level')
+            ax.set_title('DRDO Table 3 - V&V Rigor Level')
             ax.legend(loc='lower right')
             
             # 2. Resource distribution
@@ -875,23 +929,44 @@ class VnVRigorAssessor:
                 ax.text(bar.get_width() + 0.2, bar.get_y() + bar.get_height()/2,
                        f'{duration}w', va='center')
             
-            # 4. Rigor comparison by domain
+            # 4. Rigor level comparison
             ax = axes[1, 1]
-            domains = ['Aerospace', 'Medical', 'Automotive', 'Financial', 'General']
-            typical_rigor = [5, 4, 4, 3, 2]
-            current_rigor = self._level_to_numeric(self.rigor_level)
+            cl_levels = ['CL1', 'CL2', 'CL3', 'CL4', 'CL5']
+            aicl_levels = ['AICL_H', 'AICL_M', 'AICL_L']
             
-            colors = ['red' if r > current_rigor else 'green' for r in typical_rigor]
-            bars = ax.bar(domains, typical_rigor, color=colors, alpha=0.6)
-            ax.axhline(y=current_rigor, color='blue', linestyle='--', 
-                      label=f'Your Rigor: R{current_rigor}')
-            ax.set_ylabel('Rigor Level (1-5)')
-            ax.set_title('Industry Benchmark Comparison')
-            ax.set_ylim(0, 5.5)
-            ax.legend()
-            for bar, rigor in zip(bars, typical_rigor):
-                ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.1,
-                       f'R{rigor}', ha='center', va='bottom')
+            # Show current position in matrix
+            cl_idx = cl_levels.index(self.criticality_level) if self.criticality_level in cl_levels else 0
+            aicl_idx = aicl_levels.index(self.ai_module_criticality) if self.ai_module_criticality in aicl_levels else 0
+            
+            # Create a simple heatmap
+            matrix = [
+                ['AIVV_C', 'AIVV_C', 'AIVV_C'],
+                ['AIVV_C', 'AIVV_E', 'AIVV_E'],
+                ['AIVV_E', 'AIVV_E', 'AIVV_N'],
+                ['AIVV_E', 'AIVV_N', 'AIVV_N'],
+                ['AIVV_E', 'AIVV_N', 'AIVV_N']
+            ]
+            
+            # Display as a table
+            cell_text = matrix
+            row_labels = cl_levels
+            col_labels = aicl_levels
+            
+            # Highlight current cell
+            table = ax.table(cellText=cell_text, rowLabels=row_labels, 
+                            colLabels=col_labels, loc='center', cellLoc='center')
+            table.auto_set_font_size(False)
+            table.set_fontsize(10)
+            table.scale(1.2, 1.5)
+            
+            # Highlight current cell
+            current_cell = table[(cl_idx + 1, aicl_idx + 1)] if cl_idx < 5 and aicl_idx < 3 else None
+            if current_cell:
+                current_cell.set_facecolor('#FFD700')
+                current_cell.set_text_props(weight='bold')
+            
+            ax.axis('off')
+            ax.set_title('DRDO Table 3 - CL × AICL → AIVV Level')
             
             plt.tight_layout()
             plt.savefig(f'vnv_rigor_dashboard_{self.system_name.replace(" ", "_")}.png', dpi=150, bbox_inches='tight')
@@ -903,17 +978,22 @@ class VnVRigorAssessor:
     
     def determine_rigor_level(self) -> Tuple[VnVRigorLevel, VnVRequirement]:
         """
-        Main method to determine V&V rigor level
+        Main method to determine V&V rigor level.
+        
+        Returns:
+            Tuple of (internal_rigor_level, requirements)
         """
-        print("\n" + "🔬"*35)
+        print("\n" + "🔬" * 35)
         print("  DETERMINING V&V RIGOR REQUIREMENTS")
-        print("🔬"*35)
+        print("  Reference: DRDO Table 3")
+        print("🔬" * 35)
         
         report = self.generate_report()
         
-        print("\n" + "🔬"*35)
+        print("\n" + "🔬" * 35)
         print("  ASSESSMENT COMPLETE")
-        print("🔬"*35)
+        print(f"  DRDO Rigor Level: {self.table3_level.name}")
+        print("🔬" * 35)
         
         return self.rigor_level, self.rigor_requirements
 
@@ -924,21 +1004,15 @@ class VnVRigorAssessor:
 
 def medical_device_example():
     """Medical device V&V rigor example"""
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("  MEDICAL DEVICE EXAMPLE")
-    print("="*70)
+    print("=" * 70)
     
     assessor = VnVRigorAssessor(
         system_name="Pacemaker Monitor",
-        application_domain='medical',
-        criticality_level='CL5',
-        criticality_score=95,
-        risk_score=85,
-        safety_impact='critical',
-        human_oversight_level='Manual Control',
-        regulatory_requirements=['FDA', 'MDR'],
-        budget_constraint='high',
-        timeline_constraint='standard'
+        criticality_level='CL1',
+        ai_module_criticality='AICL_H',
+        application_domain='medical'
     )
     
     level, requirements = assessor.determine_rigor_level()
@@ -948,21 +1022,15 @@ def medical_device_example():
 
 def autonomous_vehicle_example():
     """Autonomous vehicle V&V rigor example"""
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("  AUTONOMOUS VEHICLE EXAMPLE")
-    print("="*70)
+    print("=" * 70)
     
     assessor = VnVRigorAssessor(
         system_name="Autonomous Driving Stack",
-        application_domain='automotive',
-        criticality_level='CL4',
-        criticality_score=80,
-        risk_score=75,
-        safety_impact='high',
-        human_oversight_level='Partial Automation',
-        regulatory_requirements=['ISO 26262', 'UN R157'],
-        budget_constraint='high',
-        timeline_constraint='standard'
+        criticality_level='CL2',
+        ai_module_criticality='AICL_H',
+        application_domain='automotive'
     )
     
     level, requirements = assessor.determine_rigor_level()
@@ -972,21 +1040,15 @@ def autonomous_vehicle_example():
 
 def financial_system_example():
     """Financial system V&V rigor example"""
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("  FINANCIAL SYSTEM EXAMPLE")
-    print("="*70)
+    print("=" * 70)
     
     assessor = VnVRigorAssessor(
         system_name="Trading Platform",
-        application_domain='financial',
         criticality_level='CL3',
-        criticality_score=60,
-        risk_score=55,
-        safety_impact='low',
-        human_oversight_level='High Automation',
-        regulatory_requirements=['SOX', 'PCI-DSS'],
-        budget_constraint='standard',
-        timeline_constraint='aggressive'
+        ai_module_criticality='AICL_M',
+        application_domain='financial'
     )
     
     level, requirements = assessor.determine_rigor_level()
@@ -996,20 +1058,15 @@ def financial_system_example():
 
 def general_application_example():
     """General application V&V rigor example"""
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("  GENERAL APPLICATION EXAMPLE")
-    print("="*70)
+    print("=" * 70)
     
     assessor = VnVRigorAssessor(
         system_name="Recommendation Engine",
-        application_domain='general',
-        criticality_level='CL2',
-        criticality_score=40,
-        risk_score=30,
-        safety_impact='none',
-        human_oversight_level='Full Automation',
-        budget_constraint='minimal',
-        timeline_constraint='aggressive'
+        criticality_level='CL4',
+        ai_module_criticality='AICL_L',
+        application_domain='general'
     )
     
     level, requirements = assessor.determine_rigor_level()
@@ -1023,60 +1080,73 @@ def general_application_example():
 
 if __name__ == "__main__":
     print("""
-╔═══════════════════════════════════════════════════════════════════════╗
-║                    V&V RIGOR LEVELS MODULE                            ║
-║                                                                        ║
-║  Rigor Levels (R1-R5):                                                ║
-║  🔬 R5 - Maximum Rigor: Formal methods, independent V&V              ║
-║  🔬 R4 - High Rigor: Comprehensive testing, third-party review       ║
-║  🔬 R3 - Standard Rigor: Standard testing, peer review               ║
-║  🔬 R2 - Basic Rigor: Basic testing, documentation review            ║
-║  🔬 R1 - Minimal Rigor: Minimal testing, self-certification          ║
-║                                                                        ║
-║  Assessment Factors:                                                  ║
-║  ✓ Criticality Level (CL1-CL5)                                       ║
-║  ✓ Risk Score (0-100)                                                 ║
-║  ✓ Safety Impact                                                      ║
-║  ✓ Domain Requirements                                                ║
-║  ✓ Regulatory Requirements                                            ║
-╚═══════════════════════════════════════════════════════════════════════╝
+╔══════════════════════════════════════════════════════════════════════════════╗
+║              DRDO V&V RIGOR LEVELS MODULE - TABLE 3 COMPLIANT               ║
+║                     Reference: DRDO AI V&V Guidelines                       ║
+║                                                                              ║
+║  DRDO Table 3 Mapping (VERIFIED):                                            ║
+║  CL1: All AICL levels → AIVV_C (Complete)                                   ║
+║  CL2: AICL_H → AIVV_C, AICL_M/L → AIVV_E (Extensive)                       ║
+║  CL3: AICL_H/M → AIVV_E, AICL_L → AIVV_N (Normal)                          ║
+║  CL4: AICL_H → AIVV_E, AICL_M/L → AIVV_N                                   ║
+║  CL5: AICL_H → AIVV_E, AICL_M/L → AIVV_N                                   ║
+║                                                                              ║
+║  DRDO Table 4 - Rigor of V&V (VERBATIM):                                    ║
+║  See get_rigor_description_bullets() for full verbatim bullets.             ║
+║                                                                              ║
+║  Usage:                                                                      ║
+║  assessor = VnVRigorAssessor(                                                ║
+║      criticality_level="CL2",                                                ║
+║      ai_module_criticality="AICL_H"                                          ║
+║  )                                                                           ║
+║  level, requirements = assessor.determine_rigor_level()                     ║
+╚══════════════════════════════════════════════════════════════════════════════╝
     """)
     
     # Run examples
     medical_device_example()
-    print("\n" + "-"*70 + "\n")
+    print("\n" + "-" * 70 + "\n")
     autonomous_vehicle_example()
-    print("\n" + "-"*70 + "\n")
+    print("\n" + "-" * 70 + "\n")
     financial_system_example()
-    print("\n" + "-"*70 + "\n")
+    print("\n" + "-" * 70 + "\n")
     general_application_example()
     
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("  PRODUCTION USAGE GUIDE")
-    print("="*70)
+    print("=" * 70)
     print("""
     1. Basic V&V rigor assessment:
        from vnv_rigor_assessor import VnVRigorAssessor
        
        assessor = VnVRigorAssessor(
            system_name="Your System",
-           application_domain='medical',  # or 'automotive', 'aerospace', 'financial', 'general'
-           criticality_level='CL4',       # CL1-CL5
-           risk_score=75,                 # 0-100
-           safety_impact='high',          # none, low, medium, high, critical
-           regulatory_requirements=['FDA', 'ISO 26262']
+           criticality_level="CL2",          # CL1-CL5 per Table 1
+           ai_module_criticality="AICL_H",   # AICL_H/M/L per Table 2
+           application_domain="medical"      # Context only
        )
        
        level, requirements = assessor.determine_rigor_level()
     
-    2. Get V&V requirements:
-       print(f"Rigor Level: {level.value}")
+    2. DRDO Table 3 Mapping (VERIFIED):
+       CL1 + AICL_H/M/L → AIVV_C (Complete)
+       CL2 + AICL_H     → AIVV_C
+       CL2 + AICL_M/L   → AIVV_E (Extensive)
+       CL3 + AICL_H/M   → AIVV_E
+       CL3 + AICL_L     → AIVV_N (Normal)
+       CL4 + AICL_H     → AIVV_E
+       CL4 + AICL_M/L   → AIVV_N
+       CL5 + AICL_H     → AIVV_E
+       CL5 + AICL_M/L   → AIVV_N
+    
+    3. Get V&V requirements:
+       print(f"DRDO Level: {assessor.table3_level.name}")
        print(f"Testing: {requirements.testing_requirements}")
        print(f"Documentation: {requirements.documentation_requirements}")
     
-    3. Review outputs:
+    4. Review outputs:
        - vnv_rigor_report_*.txt - Detailed report
        - vnv_rigor_dashboard_*.png - Visual dashboard
     """)
     
-    print("\n[SUCCESS] V&V Rigor Levels Module ready for production use!")
+    print("\n[SUCCESS] DRDO V&V Rigor Levels Module ready for production use!")

@@ -557,11 +557,26 @@ def sse_stream():
 
 # Cache the generated summary keyed by the source report file so we don't call
 # Gemini on every page load.
-_summary_cache = {'key': None, 'data': None}
+_summary_cache = {'key': None, 'hash': None, 'data': None}
+_report_cache = {'key': None, 'hash': None, 'markdown': None}
 
-# Cache the assembled remediation markdown so md/txt/pdf downloads of the same
-# results reuse a single (slow) Gemini generation.
-_report_cache = {'key': None, 'markdown': None}
+
+def _content_hash(summary_json: dict) -> str:
+    """Build a deterministic signature from assessment scores and findings."""
+    compact = {
+        'system_name': summary_json.get('system_name'),
+        'overall_score': summary_json.get('overall_score'),
+        'readiness': summary_json.get('readiness'),
+        'modules': {
+            mid: {
+                'score': r.get('score'),
+                'passed': r.get('passed'),
+                'anomalies_count': len(r.get('anomalies', []))
+            }
+            for mid, r in (summary_json.get('module_results') or {}).items()
+        }
+    }
+    return hashlib.sha256(json.dumps(compact, sort_keys=True).encode('utf-8')).hexdigest()
 
 
 @app.route('/api/summary')
@@ -577,15 +592,17 @@ def ai_summary():
     if not path:
         return jsonify({'error': 'no_data', 'message': 'No pipeline results found yet.'}), 404
 
-    key = f"{path}:{os.path.getmtime(path)}"
-    if not request.args.get('refresh') and _summary_cache['key'] == key:
-        return jsonify(_summary_cache['data'])
-
     try:
         with open(path, 'r', encoding='utf-8') as f:
             summary_json = json.load(f)
+
+        chash = _content_hash(summary_json)
+        if not request.args.get('refresh') and _summary_cache.get('hash') == chash and _summary_cache.get('data'):
+            return jsonify(_summary_cache['data'])
+
         result = gemini_service.generate_executive_summary(summary_json)
-        _summary_cache['key'] = key
+        _summary_cache['hash'] = chash
+        _summary_cache['key'] = f"{path}:{os.path.getmtime(path)}"
         _summary_cache['data'] = result
         return jsonify(result)
     except Exception as e:
@@ -606,31 +623,33 @@ def download_report():
     if not path:
         return jsonify({'error': 'No pipeline results found yet.'}), 404
 
-    cache_key = f"{path}:{os.path.getmtime(path)}"
-    if _report_cache['key'] == cache_key and _report_cache['markdown']:
-        markdown = _report_cache['markdown']
-    else:
+    try:
         with open(path, 'r', encoding='utf-8') as f:
             summary_json = json.load(f)
 
-        # Deterministic, always-complete report.
-        markdown = report_generator.build_markdown(summary_json)
+        chash = _content_hash(summary_json)
+        if not request.args.get('refresh') and _report_cache.get('hash') == chash and _report_cache.get('markdown'):
+            markdown = _report_cache['markdown']
+        else:
+            # Deterministic, always-complete report.
+            markdown = report_generator.build_markdown(summary_json)
 
-        # Prepend an AI-authored remediation guide when Gemini is available.
-        if gemini_service.is_configured():
-            try:
-                ai_guide = gemini_service.generate_remediation_markdown(summary_json)
-                markdown = (
-                    f"{ai_guide.strip()}\n\n"
-                    "---\n\n"
-                    "# Appendix — Full Deterministic V&V Findings\n\n"
-                    f"{markdown}"
-                )
-            except Exception:
-                traceback.print_exc()  # fall back to deterministic report only
+            # Prepend an AI-authored remediation guide when Gemini is available.
+            if gemini_service.is_configured():
+                try:
+                    ai_guide = gemini_service.generate_remediation_markdown(summary_json)
+                    markdown = (
+                        f"{ai_guide.strip()}\n\n"
+                        "---\n\n"
+                        "# Appendix — Full Deterministic V&V Findings\n\n"
+                        f"{markdown}"
+                    )
+                except Exception as e:
+                    print(f"[WARN] Failed to generate AI remediation guide: {e}")
 
-        _report_cache['key'] = cache_key
-        _report_cache['markdown'] = markdown
+            _report_cache['hash'] = chash
+            _report_cache['key'] = f"{path}:{os.path.getmtime(path)}"
+            _report_cache['markdown'] = markdown
 
     with open(path, 'r', encoding='utf-8') as f:
         summary_json = json.load(f)
