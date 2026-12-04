@@ -11,7 +11,12 @@ worth rendering.
 import os
 import json
 
-DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_MODELS = (
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest",
+)
 
 
 _PLACEHOLDER_KEYS = {
@@ -35,13 +40,44 @@ def is_configured():
     return bool(_get_api_key())
 
 
+def _get_model_candidates(explicit_model: str = None) -> list[str]:
+    """Return ordered, deduplicated free-tier Gemini models to try."""
+    configured = (explicit_model or os.getenv("GEMINI_MODEL") or DEFAULT_MODEL).strip()
+    candidates = [configured] if configured else []
+    for fallback in FALLBACK_MODELS:
+        if fallback not in candidates:
+            candidates.append(fallback)
+    return candidates
+
+
 def _client():
     from google import genai
-    # Cap per-request time (ms) so a slow call surfaces an error instead of hanging.
+    # Cap per-request time (ms) so a congested model fails over promptly.
     return genai.Client(
         api_key=_get_api_key(),
-        http_options={"timeout": 75000},
+        http_options={"timeout": 45000},
     )
+
+
+def _generate_with_fallback(contents: str, config, model: str = None) -> str:
+    """Call Gemini with automatic failover across free-tier Flash-Lite models."""
+    client = _client()
+    last_err = None
+    for candidate in _get_model_candidates(model):
+        try:
+            resp = client.models.generate_content(
+                model=candidate,
+                contents=contents,
+                config=config,
+            )
+            text = (resp.text or "").strip()
+            if not text:
+                raise ValueError(f"Empty response from model '{candidate}'")
+            return text
+        except Exception as e:
+            last_err = e
+            print(f"[WARN] Gemini model '{candidate}' failed: {e}")
+    raise last_err
 
 
 def _compact_results(summary_json: dict) -> dict:
@@ -137,19 +173,15 @@ def generate_executive_summary(summary_json: dict, model: str = None) -> dict:
         f"{SUMMARY_SCHEMA_HINT}"
     )
     from google.genai import types
-    client = _client()
-    resp = client.models.generate_content(
-        model=model or DEFAULT_MODEL,
+    raw_text = _generate_with_fallback(
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
             temperature=0.0,
             max_output_tokens=4000,
-            # Disable extended thinking for instant, deterministic generation.
-            thinking_config=types.ThinkingConfig(thinking_budget=0),
         ),
+        model=model,
     )
-    raw_text = resp.text.strip()
     # Clean potential markdown fences if present
     if raw_text.startswith("```json"):
         raw_text = raw_text[7:]
@@ -225,15 +257,11 @@ def generate_remediation_markdown(summary_json: dict, model: str = None) -> str:
         "and bullets. Output ONLY the Markdown, with no surrounding code fences."
     )
     from google.genai import types
-    client = _client()
-    resp = client.models.generate_content(
-        model=model or DEFAULT_MODEL,
+    return _generate_with_fallback(
         contents=prompt,
         config=types.GenerateContentConfig(
             temperature=0.0,
             max_output_tokens=12000,
-            # Disable extended "thinking" so the download returns promptly.
-            thinking_config=types.ThinkingConfig(thinking_budget=0),
         ),
+        model=model,
     )
-    return resp.text

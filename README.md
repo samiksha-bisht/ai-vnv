@@ -179,7 +179,7 @@ For hosting on platforms like **Render**, **Railway**, or Docker:
 - **Environment Variables**:
   - `PORT`: (Set automatically by Render/hosting provider)
   - `GEMINI_API_KEY`: *(Optional)* Your Google Gemini API Key.
-  - `GEMINI_MODEL`: *(Optional, default: `gemini-2.5-flash`)*
+  - `GEMINI_MODEL`: *(Optional, default: `gemini-3.5-flash-lite`)*
 
 ---
 
