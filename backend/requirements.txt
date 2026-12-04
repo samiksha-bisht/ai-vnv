@@ -5,7 +5,7 @@
 # Core Web & API Framework
 Flask>=3.0.0
 flask-cors>=4.0.0
-gunicorn>=21.2.0
+gunicorn>=21.2.0; sys_platform != "win32"
 python-dotenv>=1.0.0
 
 # Google GenAI SDK (Dynamic AI Remediation)

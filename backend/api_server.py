@@ -10,6 +10,7 @@ import os
 import sys
 import io
 import json
+import hashlib
 import time
 import threading
 import queue
@@ -20,6 +21,7 @@ from datetime import datetime
 from flask import Flask, jsonify, Response, request, send_from_directory, send_file
 from flask_cors import CORS
 from dotenv import load_dotenv
+from werkzeug.utils import secure_filename
 
 # Directory layout: this file lives in <project>/backend/, so the project root
 # (which holds data/, outputs/, uploads/, frontend/, .env) is one level up.
@@ -40,6 +42,8 @@ UPLOADS_DIR = os.path.join(PROJECT_ROOT, 'uploads')
 DATA_DIR = os.path.join(PROJECT_ROOT, 'data')
 
 os.makedirs(UPLOADS_DIR, exist_ok=True)
+os.makedirs(OUTPUTS_DIR, exist_ok=True)
+os.makedirs(VNV_REPORTS_DIR, exist_ok=True)
 sys.path.insert(0, MODULES_DIR)
 
 app = Flask(__name__)
@@ -129,6 +133,7 @@ def _find_latest_metrics():
 
 def _sync_to_frontend():
     """Copy latest data files to frontend/public for static serving."""
+    os.makedirs(FRONTEND_PUBLIC, exist_ok=True)
     summary = _find_latest_summary()
     metrics = _find_latest_metrics()
     if summary:
@@ -171,13 +176,13 @@ def _run_pipeline_thread(module_id=None, run_ids=None):
     """
     global pipeline_state
 
+    original_cwd = os.getcwd()
     try:
         # Run from the outputs directory so any files a module writes to its
         # current directory land in outputs/ (not the source modules/ folder).
         # Module imports use sys.path (set above), and the modules' relative
         # references like '../requirements/finance_rtm.json' resolve to the project
         # root from here just as they would from modules/ (both are one level down).
-        original_cwd = os.getcwd()
         os.makedirs(OUTPUTS_DIR, exist_ok=True)
         os.chdir(OUTPUTS_DIR)
 
@@ -190,7 +195,10 @@ def _run_pipeline_thread(module_id=None, run_ids=None):
         # Absolute paths pass through; relative paths are resolved against the
         # project root (e.g. 'data/loan_approval_model.joblib', 'uploads/xxx').
         def resolve_path(p):
-            if os.path.isabs(p): return p
+            if not p:
+                return ''
+            if os.path.isabs(p):
+                return p
             return os.path.abspath(os.path.join(PROJECT_ROOT, p))
 
         config = VnVConfig(
@@ -272,8 +280,6 @@ def _run_pipeline_thread(module_id=None, run_ids=None):
             broadcast_event('status', {'message': 'Generating executive summary...'})
             agent.generate_executive_summary()
 
-        os.chdir(original_cwd)
-
         # Sync updated files to frontend
         _sync_to_frontend()
 
@@ -291,6 +297,10 @@ def _run_pipeline_thread(module_id=None, run_ids=None):
         import traceback
         traceback.print_exc()
     finally:
+        try:
+            os.chdir(original_cwd)
+        except OSError:
+            pass
         # Clean up uploaded files — they are now cached client-side in IndexedDB,
         # so the server only needs them temporarily while the pipeline runs.
         _cleanup_uploads()
@@ -312,14 +322,20 @@ def upload_files():
     model_file = request.files['model_file']
     dataset_file = request.files.get('dataset_file')
 
+    model_filename = secure_filename(model_file.filename or '')
+    if not model_filename:
+        return jsonify({'error': 'Model file is required.'}), 400
+
     # Save files
-    model_path = os.path.join(UPLOADS_DIR, model_file.filename)
+    model_path = os.path.join(UPLOADS_DIR, model_filename)
     model_file.save(model_path)
-    
+
     dataset_path = ''
     if dataset_file and dataset_file.filename:
-        dataset_path = os.path.join(UPLOADS_DIR, dataset_file.filename)
-        dataset_file.save(dataset_path)
+        dataset_filename = secure_filename(dataset_file.filename)
+        if dataset_filename:
+            dataset_path = os.path.join(UPLOADS_DIR, dataset_filename)
+            dataset_file.save(dataset_path)
 
     # Get metadata
     system_name = request.form.get('system_name', 'Uploaded AI System')
@@ -409,6 +425,8 @@ def run_demo2():
         'target_column': 'approved',
         'model_path': 'data/loan_approval_model.joblib',
         'dataset_path': 'data/loan_test_data.csv',
+        'criticality_level': 'CL3',
+        'ai_module_criticality': 'AICL_M',
         # A production finance system ships with strong governance controls;
         # declaring that posture lets the safety/security/privacy modules score
         # it as the well-governed system it is.
@@ -650,9 +668,9 @@ def download_report():
             _report_cache['hash'] = chash
             _report_cache['key'] = f"{path}:{os.path.getmtime(path)}"
             _report_cache['markdown'] = markdown
-
-    with open(path, 'r', encoding='utf-8') as f:
-        summary_json = json.load(f)
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'error': f'Report generation failed: {e}'}), 500
 
     sys_name = (summary_json.get('system_name') or 'ai_system').replace(' ', '_')
     stamp = datetime.now().strftime('%Y%m%d_%H%M%S')

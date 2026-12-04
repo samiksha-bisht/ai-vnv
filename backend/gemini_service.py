@@ -14,8 +14,20 @@ import json
 DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
 
+_PLACEHOLDER_KEYS = {
+    "",
+    "your_gemini_api_key_here",
+    "your_api_key_here",
+    "changeme",
+    "none",
+}
+
+
 def _get_api_key():
-    return os.getenv("GEMINI_API_KEY", "").strip()
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    if key.lower() in _PLACEHOLDER_KEYS:
+        return ""
+    return key
 
 
 def is_configured():

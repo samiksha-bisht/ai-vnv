@@ -1,5 +1,3 @@
-import React from 'react';
-
 /**
  * GlassPanel component — encapsulates hardware-accelerated glass/acrylic surface
  * with cross-browser compatibility, fallback rendering, and clean props.

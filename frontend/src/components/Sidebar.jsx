@@ -1,6 +1,6 @@
 import { MODULES, MODULE_CATEGORIES, getModuleStatus } from '../data/moduleConfig';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { SidebarLeftIcon, PlusSignIcon, PlayIcon, Sun01Icon, Moon01Icon, Cancel01Icon, RepeatIcon } from '@hugeicons/core-free-icons';
+import { PlusSignIcon, PlayIcon, Sun01Icon, Moon01Icon, Cancel01Icon, RepeatIcon } from '@hugeicons/core-free-icons';
 
 /**
  * Sidebar — persistent left panel with heading, nav buttons, and module list.

@@ -17,17 +17,18 @@ const CC  = { PASS: '#3a9a6b', WARNING: '#c08b2d', FAIL: '#c44a4a' };
  * Shows: description, score bar, interactive recharts, anomalies, details, metrics, run info.
  */
 export default function ModuleDetail({ module, result, onClose, metricsData, onRunModule, isRunning }) {
-  if (!module) return null;
-  const isPending = !result && isRunning;
-
   // Close on ESC key
   useEffect(() => {
+    if (!module) return;
     const handleKey = (e) => {
       if (e.key === 'Escape') onClose();
     };
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
-  }, [onClose]);
+  }, [module, onClose]);
+
+  if (!module) return null;
+  const isPending = !result && isRunning;
 
   const status = getModuleStatus(result);
   const score = result?.score ?? null;

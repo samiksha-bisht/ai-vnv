@@ -22,14 +22,11 @@ export default function App() {
   const [metricsData, setMetricsData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [theme, setTheme] = useState('dark');
-  
-  // Sidebar is now permanently open
   const [activeModuleId, setActiveModuleId] = useState(null);
 
   // Pipeline run state
   const [pipelineStatus, setPipelineStatus] = useState('idle'); // idle | running | completed | error
   const [runningModuleId, setRunningModuleId] = useState(null);
-  const [progress, setProgress] = useState({ current: 0, total: 0, moduleName: '' });
   
   // Upload state
   const [showUpload, setShowUpload] = useState(true);
@@ -93,6 +90,12 @@ export default function App() {
 
   // History & current system tracking
   const [currentSystemName, setCurrentSystemName] = useState('AI System');
+  const currentSystemNameRef = useRef(currentSystemName);
+  const cachedSummaryRef = useRef(cachedSummary);
+  useEffect(() => {
+    currentSystemNameRef.current = currentSystemName;
+    cachedSummaryRef.current = cachedSummary;
+  }, [currentSystemName, cachedSummary]);
   const [uploadHistory, setUploadHistory] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('vnv_history')) || [];
@@ -117,6 +120,24 @@ export default function App() {
       if (apiData) {
         setData(apiData);
         setMetricsData(apiMetrics);
+        if (apiMetrics) {
+          const sysName = apiData.system_name || currentSystemNameRef.current;
+          setUploadHistory(prev => {
+            const existingIdx = prev.findIndex(h => h.name === sysName);
+            if (existingIdx !== -1 && !prev[existingIdx].data) {
+              const updated = [...prev];
+              updated[existingIdx] = {
+                ...updated[existingIdx],
+                data: apiData,
+                metricsData: apiMetrics,
+                aiSummary: cachedSummaryRef.current || updated[existingIdx].aiSummary || null,
+              };
+              localStorage.setItem('vnv_history', JSON.stringify(updated));
+              return updated;
+            }
+            return prev;
+          });
+        }
         setLoading(false);
       } else {
         // Fallback to static files if API is not running
@@ -133,29 +154,6 @@ export default function App() {
   }, []);
 
   useEffect(() => { loadData(); }, [loadData]);
-
-  // ─── Attach data + summary to history ───────────────────────────────
-  useEffect(() => {
-    // If we have fully loaded data and it's not currently running
-    if (data && metricsData && pipelineStatus !== 'running') {
-      const sysName = data.system_name || currentSystemName;
-      setUploadHistory(prev => {
-        const existingIdx = prev.findIndex(h => h.name === sysName);
-        if (existingIdx !== -1 && !prev[existingIdx].data) {
-          const updated = [...prev];
-          updated[existingIdx] = {
-            ...updated[existingIdx],
-            data,
-            metricsData,
-            aiSummary: cachedSummary || updated[existingIdx].aiSummary || null,
-          };
-          localStorage.setItem('vnv_history', JSON.stringify(updated));
-          return updated;
-        }
-        return prev;
-      });
-    }
-  }, [data, metricsData, pipelineStatus, currentSystemName, cachedSummary]);
 
   // When a fresh AI summary is generated, cache it and attach to the history entry
   const handleSummaryLoaded = useCallback((summaryData) => {
@@ -220,7 +218,6 @@ export default function App() {
             case 'module_start': {
               const modName = msg.module_name || msg.module_id;
               setRunningModuleId(msg.module_id);
-              setProgress({ current: msg.index, total: msg.total, moduleName: modName });
               showLoadingToast(`Running ${modName} (${msg.index}/${msg.total})...`);
               break;
             }
@@ -241,7 +238,6 @@ export default function App() {
             case 'pipeline_complete':
               setPipelineStatus('completed');
               setRunningModuleId(null);
-              setProgress({ current: 0, total: 0, moduleName: '' });
               clearToastDismissTimer();
               if (toastIdRef.current) {
                 toast.success('Pipeline completed successfully', { id: toastIdRef.current });
@@ -341,7 +337,6 @@ export default function App() {
         setData(null);
         setMetricsData(null);
         setCachedSummary(null);
-        setProgress({ current: 0, total: 0, moduleName: '' });
         setShowUpload(false);
         setPipelineStatus('running');
         showLoadingToast('Upload successful, pipeline starting...');
@@ -386,7 +381,6 @@ export default function App() {
         setData(null);
         setMetricsData(null);
         setCachedSummary(null);
-        setProgress({ current: 0, total: 0, moduleName: '' });
         setShowUpload(false);
         setPipelineStatus('running');
         showLoadingToast('Re-running pipeline from cached files...');
@@ -414,7 +408,6 @@ export default function App() {
         setData(null);
         setMetricsData(null);
         setCachedSummary(null);
-        setProgress({ current: 0, total: 0, moduleName: '' });
         setShowUpload(false);
         setPipelineStatus('running');
         showLoadingToast('Demo pipeline starting...');
@@ -442,7 +435,6 @@ export default function App() {
         setData(null);
         setMetricsData(null);
         setCachedSummary(null);
-        setProgress({ current: 0, total: 0, moduleName: '' });
         setShowUpload(false);
         setPipelineStatus('running');
         showLoadingToast('Demo pipeline starting...');

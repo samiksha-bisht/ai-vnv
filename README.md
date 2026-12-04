@@ -79,20 +79,17 @@ cd ai-vnv
 
 ### 2. Configure Environment Variables
 
-Create a `.env` file in the project root:
+Copy `.env.example` to `.env` in the project root (optional unless customizing `PORT` or adding a Gemini API key):
 
 ```bash
 # Windows PowerShell
-New-Item -Path .env -ItemType File -Value "GEMINI_API_KEY=your_gemini_api_key_here`nPORT=5000"
+Copy-Item .env.example .env
 
 # Linux / macOS
-cat <<EOF > .env
-GEMINI_API_KEY=your_gemini_api_key_here
-PORT=5000
-EOF
+cp .env.example .env
 ```
 
-> **Note**: A Gemini API key is optional for standard V&V tests, but required if you want the dynamic AI executive summary and remediation roadmap.
+> **Note**: A `GEMINI_API_KEY` is optional for standard V&V tests, but required if you want the dynamic AI executive summary and remediation roadmap. Leave it empty or commented out if you don't have one.
 
 ### 3. Install Backend Dependencies
 
@@ -193,8 +190,8 @@ The platform includes pre-packaged models and test datasets in `data/`:
 | Demo Name | Domain | Model File | Test Dataset | Target Column |
 |-----------|--------|------------|--------------|---------------|
 | **Indian Airlines Delay Predictor** | Aerospace | `data/airline_delay_model.joblib` | `data/airline_test_data.csv` | `flight_delay_risk` |
-| **Cyber Threat Detection** | Cybersecurity | `data/cyber_rf_model.joblib` | `data/cyber_test_data.csv` | `threat_detected` |
-| **Loan Approval Classifier** | Financial | `data/loan_approval_model.joblib` | `data/loan_test_data.csv` | `loan_status` |
+| **Cyber Threat Detection** | Cybersecurity | `data/cyber_rf_model.joblib` | `data/cyber_test_data.csv` | `is_malware` |
+| **Loan Approval Classifier** | Financial | `data/loan_approval_model.joblib` | `data/loan_test_data.csv` | `approved` |
 
 Click **Run Demo** on the dashboard upload screen to instantly execute the entire 17-module V&V suite on any of these systems.
 

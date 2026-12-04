@@ -9,7 +9,7 @@ import {
   Shield01Icon,
 } from '@hugeicons/core-free-icons';
 import { renderMarkdown } from '../utils/markdown';
-import { humanize, humanizeText } from './ChartTooltip';
+import { humanize, humanizeText } from '../utils/formatters';
 
 const TONE_COLOR = {
   positive: 'var(--status-pass)',
@@ -61,24 +61,25 @@ export default function AiSummary({ data, isRunning, apiBase = '', cachedSummary
     }
   }, [apiBase, onSummaryLoaded]);
 
-  // If a cached summary is provided (e.g. from history), use it directly
   useEffect(() => {
-    if (cachedSummary) {
-      setSummary(cachedSummary);
-      setState('ready');
-    }
-  }, [cachedSummary]);
-
-  useEffect(() => {
-    if (hasResults && !isRunning && !cachedSummary) {
-      fetchSummary(false);
-    }
+    if (!hasResults || isRunning || cachedSummary) return;
+    let cancelled = false;
+    const id = setTimeout(() => {
+      if (!cancelled) fetchSummary(false);
+    }, 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(id);
+    };
   }, [hasResults, isRunning, fetchSummary, cachedSummary]);
+
+  const effectiveState = cachedSummary ? 'ready' : state;
+  const effectiveSummary = cachedSummary || summary;
 
   // Fallback computation for areas needing improvement if omitted by API
   const computedImprovements = useMemo(() => {
-    if (summary?.areas_for_improvement && summary.areas_for_improvement.length > 0) {
-      return summary.areas_for_improvement;
+    if (effectiveSummary?.areas_for_improvement && effectiveSummary.areas_for_improvement.length > 0) {
+      return effectiveSummary.areas_for_improvement;
     }
     if (!data?.module_results) return [];
 
@@ -103,7 +104,7 @@ export default function AiSummary({ data, isRunning, apiBase = '', cachedSummary
     });
 
     return weak.sort((a, b) => a.score - b.score);
-  }, [summary, data]);
+  }, [effectiveSummary, data]);
 
   if (!hasResults && !isRunning) return null;
 
@@ -114,7 +115,7 @@ export default function AiSummary({ data, isRunning, apiBase = '', cachedSummary
   );
 
   // Loading / running skeleton
-  if (isRunning || state === 'loading' || state === 'idle') {
+  if (isRunning || effectiveState === 'loading' || effectiveState === 'idle') {
     return (
       <div className="executive-summary acrylic ai-summary">
         <div className="ai-summary-head">{badge}</div>
@@ -129,8 +130,8 @@ export default function AiSummary({ data, isRunning, apiBase = '', cachedSummary
     );
   }
 
-  if (state === 'disabled' || state === 'error') {
-    const disabled = state === 'disabled';
+  if (effectiveState === 'disabled' || effectiveState === 'error') {
+    const disabled = effectiveState === 'disabled';
     return (
       <div className="executive-summary acrylic ai-summary">
         <div className="ai-summary-head">
@@ -154,7 +155,7 @@ export default function AiSummary({ data, isRunning, apiBase = '', cachedSummary
   }
 
   // Ready State
-  const s = summary || {};
+  const s = effectiveSummary || {};
   const tone = TONE_COLOR[s.tone] || (data.overall_score >= 80 ? 'var(--status-pass)' : data.overall_score >= 60 ? 'var(--status-warning)' : 'var(--status-fail)');
   const verdictIcon = s.tone === 'positive' ? CheckmarkCircle01Icon : s.tone === 'critical' ? Alert02Icon : InformationCircleIcon;
   const highlights = Array.isArray(s.highlights) && s.highlights.length > 0 ? s.highlights : [
